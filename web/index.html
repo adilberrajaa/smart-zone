@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Home Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="topbar">
+        <h1>Smart Home Supervision</h1>
+    </header>
+    <main class="container">
+        <section>
+            <div class="cards-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="icon"></span>
+                        <h3>Température</h3>
+                    </div>
+                    <div class="card-body">
+                        <p class="value" id="temp-value">-- °C</p>
+                    </div>
+                    <div class="card-footer">
+                        <small id="temp-time">En attente...</small>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <span class="icon"></span>
+                        <h3>Porte d'entrée</h3>
+                    </div>
+                    <div class="card-body">
+                        <p class="status-badge" id="door-status">Fermée</p>
+                    </div>
+                    <div class="card-footer">
+                        <small id="door-time">En attente...</small>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section>
+            <div class="cards-grid">
+                <div class="card" id="card-light">
+                    <div class="card-header">
+                        <span class="icon"></span>
+                        <h3>Éclairage Salon</h3>
+                    </div>
+                    <div class="card-body">
+                        <p>État réel : <strong id="light-state">ÉTEINT</strong></p>
+                        <button id="btn-light" class="btn-action" data-cmd="ON">ON</button>
+                        <button id="btn-light" class="btn-action" data-cmd="OFF">OFF</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+    <script src="js/app.js"></script>
+</body>
+</html>
