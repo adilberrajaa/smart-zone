@@ -1,0 +1,43 @@
+services:
+  # votre service nassim
+  node-red:
+    image: nodered/node-red
+    container_name: smartzone_automation
+    volumes:
+      - ./node-red/data:/data
+    networks:
+      - "smartzone"
+    ports:
+      - "1880:1880"
+  # on à mis le config mosquitto comme volume pour autoriser les connex anonyms.
+      # et éviter de faire le set up d'un notre docker file dans mosquitto
+  broker:
+    image: eclipse-mosquitto:2
+    container_name: smartzone_broker
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/config:
+    networks:
+        - smartzone
+  # l'apart de adil
+  devices:
+    image: ./devices/build
+    container_name: smartzone_devices
+    environement:
+      - MQTT_broker=broker # je doit le mettre on un variable d'environement
+      - MQTT_PORT=1883
+    networks:
+      - smartzone
+  web:   
+    image: ./web/build
+    container_name: smartzone_dashboard
+    ports:
+      - "8080:80"
+    networks:
+        - smartzone
+ 
+# assigner qu'il y'a une connection complete avec les service
+networks:
+  smartzone:
+    driver: bridge
