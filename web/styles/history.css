@@ -1,0 +1,32 @@
+
+.history-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    background-color: #ffffff;
+    border: 1px solid #cccccc;
+}
+.history-table th {
+    background: linear-gradient(to bottom, #f2f2f2 0%, #e1e1e1 100%);
+    color: #333333;
+    font-weight: bold;
+    padding: 8px 10px;
+    border: 1px solid #cccccc;
+    text-align: left;
+    text-shadow: 0 1px 0 #ffffff;
+}
+.history-table td {
+    padding: 7px 10px;
+    border: 1px solid #dddddd;
+    color: #444444;
+}
+.history-table tbody tr:nth-child(even) {
+    background-color: #f5f5f5;
+}
+.history-table tbody tr:hover {
+    background-color: #eef5fc;
+}
+.card.alert {
+    background-color: #fff2f2;
+    border-color: #d9534f;
+}
