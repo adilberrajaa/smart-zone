@@ -17,12 +17,12 @@ services:
     ports:
       - "1883:1883"
     volumes:
-      - ./mosquitto/config:
+      - ./mosquitto/config:/mosquitto/config
     networks:
         - smartzone
   # l'apart de adil
   devices:
-    image: ./devices/build
+    image: ./devices
     container_name: smartzone_devices
     environement:
       - MQTT_broker=broker # je doit le mettre on un variable d'environement
@@ -30,7 +30,7 @@ services:
     networks:
       - smartzone
   web:   
-    image: ./web/build
+    image: ./web
     container_name: smartzone_dashboard
     ports:
       - "8080:80"
