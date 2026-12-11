@@ -26,9 +26,9 @@
                                 "config",
                                 "context"
                             ],
-                            "height": 302,
+                            "height": 304,
                             "hidden": false,
-                            "active": "info"
+                            "active": "config"
                         },
                         "bottom": {
                             "tabs": [
@@ -44,7 +44,7 @@
                             "tabs": [
                                 "explorer"
                             ],
-                            "height": 302,
+                            "height": 304,
                             "hidden": false,
                             "active": "explorer"
                         },
