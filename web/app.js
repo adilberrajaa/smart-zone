@@ -145,6 +145,12 @@ document.getElementById('btn-light-on').addEventListener('click', () => {
 });
 document.getElementById('btn-light-off').addEventListener('click', () => {
   envoyerCommandeREST('lumiere', 'OFF');
+  document.getElementById('btn-chauffage-on').addEventListener('click', () => {
+  envoyerCommandeREST('chauffage', 'ON');
+});
+document.getElementById('btn-chauffage-off').addEventListener('click', () => {
+  envoyerCommandeREST('chauffage', 'OFF');
+});
 });
 document.getElementById('btn-alarm-on').addEventListener('click', () => {
   envoyerCommandeREST('alarme', 'ON');
