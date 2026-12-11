@@ -91,6 +91,28 @@ socket.onmessage = (event) => {
       const etatTexte = data.value === 'ON' ? 'ALLUMÉ' : 'ÉTEINT';
       document.getElementById('light-state').innerText = etatTexte;
       ajouterHistorique('Éclairage Salon', etatTexte);
+      case "chauffage":
+      const etatChauffage = data.value === 'ON' ? 'ALLUMÉ' : 'ÉTEINT';
+      document.getElementById('chauffage-state').innerText = etatChauffage;
+      ajouterHistorique('Chauffage', etatChauffage);
+      break;
+      case "mouvement":
+      const motionBadge = document.getElementById('mouvement-status');
+      const motionCard = document.getElementById('card-mouvement');
+      motionBadge.innerText = data.value;
+      document.getElementById('mouvement-time').innerText = 'Mis à jour : ' + now;
+
+      if (data.value === 'Détecté' || data.value === true) {
+        motionBadge.innerText = 'Détecté';
+        motionBadge.classList.add('alert');
+        motionCard.classList.add('alert');
+      } else {
+        motionBadge.innerText = 'Aucun';
+        motionBadge.classList.remove('alert');
+        motionCard.classList.remove('alert');
+      }
+      ajouterHistorique('Capteur Mouvement', motionBadge.innerText);
+      break;
 
   }
 };
@@ -122,4 +144,10 @@ document.getElementById('btn-light-on').addEventListener('click', () => {
 });
 document.getElementById('btn-light-off').addEventListener('click', () => {
   envoyerCommandeREST('lumiere', 'OFF');
+  document.getElementById('btn-chauffage-on').addEventListener('click', () => {
+  envoyerCommandeREST('chauffage', 'ON');
+});
+document.getElementById('btn-chauffage-off').addEventListener('click', () => {
+  envoyerCommandeREST('chauffage', 'OFF');
+});
 });

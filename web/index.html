@@ -25,9 +25,30 @@
                         <small id="temp-time">En attente...</small>
                     </div>
                 </div>
+                <div class="card" id="card-chauffage">
+                    <div class="card-header">
+                        <h3>Chauffage</h3>
+                    </div>
+                    <div class="card-body">
+                        <p>État réel : <strong id="chauffage-state">ÉTEINT</strong></p>
+                        <button id="btn-chauffage-on" class="btn-action" data-cmd="ON">ON</button>
+                        <button id="btn-chauffage-off" class="btn-action" data-cmd="OFF">OFF</button>
+                    </div>
+                </div>
+            </div>
+            <div class="cards-grid">
+                     <div class="card" id="card-light">
+                    <div class="card-header">
+                        <h3>Éclairage Salon</h3>
+                    </div>
+                    <div class="card-body">
+                        <p>État réel : <strong id="light-state">ÉTEINT</strong></p>
+                        <button id="btn-light-on" class="btn-action" data-cmd="ON">ON</button>
+                        <button id="btn-light-off" class="btn-action" data-cmd="OFF">OFF</button>
+                    </div>
+                </div>
                 <div class="card">
                     <div class="card-header">
-                        <span class="icon"></span>
                         <h3>Porte d'entrée</h3>
                     </div>
                     <div class="card-body">
@@ -39,21 +60,19 @@
                 </div>
             </div>
             <div class="cards-grid">
-                <div class="card" id="card-light">
+             <div class="card" id="card-mouvement">
                     <div class="card-header">
-                        <span class="icon"></span>
-                        <h3>Éclairage Salon</h3>
+                        <h3>ٍٍCapteur Mouvement</h3>
                     </div>
                     <div class="card-body">
-                        <p>État réel : <strong id="light-state">ÉTEINT</strong></p>
-              <!-- une bug simple de nomage id hh-->
-                        <button id="btn-light-on" class="btn-action" data-cmd="ON">ON</button>
-                        <button id="btn-light-off" class="btn-action" data-cmd="OFF">OFF</button>
+                        <p class="status-badge" id="mouvement-status">Désactivé</p>
+                    </div>
+                    <div class="card-footer">
+                        <small id="mouvement-time">En attente...</small>
                     </div>
                 </div>
                <div class="card" id="card-alarm">
                     <div class="card-header">
-                        <span class="icon"></span>
                         <h3>ٍٍSystème d'alarme</h3>
                     </div>
                     <div class="card-body">
