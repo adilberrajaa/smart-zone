@@ -25,7 +25,7 @@
                         <small id="temp-time">En attente...</small>
                     </div>
                 </div>
-                <div class="card">
+                <div class="card" id="card-door">
                     <div class="card-header">
                         <span class="icon"></span>
                         <h3>Porte d'entrée</h3>
@@ -58,9 +58,39 @@
                     </div>
                     <div class="card-body">
                         <p class="status-badge" id="alarm-status">Désactivé</p>
+                        <button id="btn-alarm-on" class="btn-action" data-cmd="ON">ON</button>
+                        <button id="btn-alarm-off" class="btn-action" data-cmd="OFF">OFF</button>
                     </div>
                     <div class="card-footer">
                         <small id="alarm-time">En attente...</small>
+                    </div>
+                </div>
+            </div>
+            <div class="cards-grid">
+                <div class="card" id="card-motion">
+                    <div class="card-header">
+                        <span class="icon"></span>
+                        <h3>Capteur de mouvement</h3>
+                    </div>
+                    <div class="card-body">
+                        <p class="status-badge" id="motion-status">Non détecté</p>
+                    </div>
+                    <div class="card-footer">
+                        <small id="motion-time">En attente...</small>
+                    </div>
+                </div>
+                <div class="card" id="card-heater">
+                    <div class="card-header">
+                        <span class="icon"></span>
+                        <h3>Chauffage</h3>
+                    </div>
+                    <div class="card-body">
+                        <p>État réel : <strong id="heater-state">ÉTEINT</strong></p>
+                        <button id="btn-heater-on" class="btn-action" data-cmd="ON">ON</button>
+                        <button id="btn-heater-off" class="btn-action" data-cmd="OFF">OFF</button>
+                    </div>
+                    <div class="card-footer">
+                        <small id="heater-time">En attente...</small>
                     </div>
                 </div>
             </div>

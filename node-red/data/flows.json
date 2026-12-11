@@ -1,0 +1,349 @@
+[
+    {
+        "id": "tab-telemetry",
+        "type": "tab",
+        "label": "1. Telemetry & DB",
+        "disabled": false,
+        "info": "Receives MQTT device states, forwards to WebSocket, and persists to SQLite."
+    },
+    {
+        "id": "tab-api",
+        "type": "tab",
+        "label": "2. REST API",
+        "disabled": false,
+        "info": "Exposes POST /api/commandes for the web dashboard to control actuators via MQTT."
+    },
+    {
+        "id": "tab-automation",
+        "type": "tab",
+        "label": "3. Automation",
+        "disabled": false,
+        "info": "Automation rules for Smart Zone (heating on cold temp, alarm on door open)."
+    },
+    {
+        "id": "cfg-mqtt-broker",
+        "type": "mqtt-broker",
+        "name": "SmartZone Mosquitto",
+        "broker": "broker",
+        "port": "1883",
+        "clientid": "smartzone_nodered",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true,
+        "autoUnsubscribe": true
+    },
+    {
+        "id": "cfg-ws-smarthome",
+        "type": "websocket-listener",
+        "path": "/ws/smarthome",
+        "wholemsg": "false"
+    },
+    {
+        "id": "cfg-sqlite-db",
+        "type": "sqlitedb",
+        "db": "/data/db/smartzone.db",
+        "mode": "RWC"
+    },
+    {
+        "id": "node-mqtt-in-state",
+        "type": "mqtt in",
+        "z": "tab-telemetry",
+        "name": "MQTT State (smartzone/+/state)",
+        "topic": "smartzone/+/state",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "cfg-mqtt-broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 170,
+        "y": 140,
+        "wires": [
+            [
+                "node-json-ws",
+                "node-fn-upsert-device",
+                "node-fn-insert-event",
+                "node-debug-state"
+            ]
+        ]
+    },
+    {
+        "id": "node-json-ws",
+        "type": "json",
+        "z": "tab-telemetry",
+        "name": "To JSON String",
+        "property": "payload",
+        "action": "str",
+        "pretty": false,
+        "x": 450,
+        "y": 80,
+        "wires": [
+            [
+                "node-ws-out"
+            ]
+        ]
+    },
+    {
+        "id": "node-ws-out",
+        "type": "websocket out",
+        "z": "tab-telemetry",
+        "name": "WS /ws/smarthome",
+        "server": "cfg-ws-smarthome",
+        "client": "",
+        "x": 680,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "node-fn-upsert-device",
+        "type": "function",
+        "z": "tab-telemetry",
+        "name": "Prepare Device Upsert",
+        "func": "if (!msg.payload || !msg.payload.device) {\n    return null;\n}\nmsg.topic = \"INSERT OR REPLACE INTO devices (device, value, updated_at) VALUES ($device, $value, datetime('now'));\";\nmsg.params = {\n    $device: String(msg.payload.device),\n    $value: String(msg.payload.value)\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 460,
+        "y": 140,
+        "wires": [
+            [
+                "node-sqlite-devices"
+            ]
+        ]
+    },
+    {
+        "id": "node-sqlite-devices",
+        "type": "sqlite",
+        "z": "tab-telemetry",
+        "mydb": "cfg-sqlite-db",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "SQLite: devices",
+        "x": 680,
+        "y": 140,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "node-fn-insert-event",
+        "type": "function",
+        "z": "tab-telemetry",
+        "name": "Prepare Event Insert",
+        "func": "if (!msg.payload || !msg.payload.device) {\n    return null;\n}\nmsg.topic = \"INSERT INTO events (device, value, ts) VALUES ($device, $value, datetime('now'));\";\nmsg.params = {\n    $device: String(msg.payload.device),\n    $value: String(msg.payload.value)\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 460,
+        "y": 200,
+        "wires": [
+            [
+                "node-sqlite-events"
+            ]
+        ]
+    },
+    {
+        "id": "node-sqlite-events",
+        "type": "sqlite",
+        "z": "tab-telemetry",
+        "mydb": "cfg-sqlite-db",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "SQLite: events",
+        "x": 680,
+        "y": 200,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "node-debug-state",
+        "type": "debug",
+        "z": "tab-telemetry",
+        "name": "Debug State",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 430,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "node-http-in-cmd",
+        "type": "http in",
+        "z": "tab-api",
+        "name": "POST /api/commandes",
+        "url": "/api/commandes",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 150,
+        "y": 140,
+        "wires": [
+            [
+                "node-fn-build-cmd"
+            ]
+        ]
+    },
+    {
+        "id": "node-fn-build-cmd",
+        "type": "function",
+        "z": "tab-api",
+        "name": "Validate & Build MQTT Command",
+        "func": "const body = msg.payload || {};\nconst device = typeof body.device === 'string' ? body.device.trim() : '';\nconst action = typeof body.action === 'string' ? body.action.trim().toUpperCase() : '';\n\nconst allowedDevices = ['lumiere', 'alarme', 'chauffage'];\nconst allowedActions = ['ON', 'OFF'];\n\nif (!allowedDevices.includes(device) || !allowedActions.includes(action)) {\n    msg.statusCode = 400;\n    msg.payload = { error: 'Invalid device or action' };\n    return [null, msg];\n}\n\nconst mqttMsg = {\n    topic: `smartzone/${device}/set`,\n    payload: action\n};\n\nmsg.statusCode = 200;\nmsg.payload = { status: 'ok', device, action };\nreturn [mqttMsg, msg];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 140,
+        "wires": [
+            [
+                "node-mqtt-out-cmd",
+                "node-debug-cmd"
+            ],
+            [
+                "node-http-resp-cmd"
+            ]
+        ]
+    },
+    {
+        "id": "node-mqtt-out-cmd",
+        "type": "mqtt out",
+        "z": "tab-api",
+        "name": "MQTT Set (smartzone/+/set)",
+        "topic": "",
+        "qos": "1",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "cfg-mqtt-broker",
+        "x": 720,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "node-http-resp-cmd",
+        "type": "http response",
+        "z": "tab-api",
+        "name": "HTTP Response",
+        "statusCode": "",
+        "headers": {},
+        "x": 690,
+        "y": 180,
+        "wires": []
+    },
+    {
+        "id": "node-debug-cmd",
+        "type": "debug",
+        "z": "tab-api",
+        "name": "Debug Command",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 690,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "node-mqtt-in-auto",
+        "type": "mqtt in",
+        "z": "tab-automation",
+        "name": "MQTT State (Automation)",
+        "topic": "smartzone/+/state",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "cfg-mqtt-broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 160,
+        "y": 140,
+        "wires": [
+            [
+                "node-fn-auto-rules"
+            ]
+        ]
+    },
+    {
+        "id": "node-fn-auto-rules",
+        "type": "function",
+        "z": "tab-automation",
+        "name": "Smart Zone Automation Rules",
+        "func": "if (!msg.payload || !msg.payload.device) {\n    return null;\n}\n\nconst device = msg.payload.device;\nconst value = msg.payload.value;\n\n// Track latest actuator states to avoid repeating identical commands\nflow.set('state_' + device, value);\n\n// Rule 1: If temperature < 5°C and heater is OFF, turn heater ON\nif (device === 'temperature' && Number(value) < 5) {\n    if (flow.get('state_chauffage') !== 'ON') {\n        return {\n            topic: 'smartzone/chauffage/set',\n            payload: 'ON'\n        };\n    }\n}\n\n// Rule 2: If door opens and alarm is not active, trigger alarm\nif (device === 'porte' && value === 'Ouverte') {\n    if (flow.get('state_alarme') !== 'Activé') {\n        return {\n            topic: 'smartzone/alarme/set',\n            payload: 'ON'\n        };\n    }\n}\n\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 440,
+        "y": 140,
+        "wires": [
+            [
+                "node-mqtt-out-auto",
+                "node-debug-auto"
+            ]
+        ]
+    },
+    {
+        "id": "node-mqtt-out-auto",
+        "type": "mqtt out",
+        "z": "tab-automation",
+        "name": "MQTT Automation Action",
+        "topic": "",
+        "qos": "1",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "cfg-mqtt-broker",
+        "x": 720,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "node-debug-auto",
+        "type": "debug",
+        "z": "tab-automation",
+        "name": "Debug Automation",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 700,
+        "y": 180,
+        "wires": []
+    }
+]

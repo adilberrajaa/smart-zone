@@ -1,10 +1,13 @@
 services:
-  # votre service nassim
+  
   node-red:
-    image: nodered/node-red
+    build: ./node-red
     container_name: smartzone_automation
     volumes:
       - ./node-red/data:/data
+      - ./data:/data/db
+    depends_on:
+      - broker
     networks:
       - "smartzone"
     ports:
@@ -20,17 +23,18 @@ services:
       - ./mosquitto/config:/mosquitto/config
     networks:
         - smartzone
-  # l'apart de adil
   devices:
-    image: ./devices
+    build: ./devices
     container_name: smartzone_devices
-    environement:
+    environment:
       - MQTT_broker=broker # je doit le mettre on un variable d'environement
       - MQTT_PORT=1883
+    depends_on:
+      - broker
     networks:
       - smartzone
-  web:   
-    image: ./web
+  web:
+    build: ./web
     container_name: smartzone_dashboard
     ports:
       - "8080:80"

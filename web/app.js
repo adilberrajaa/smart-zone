@@ -60,6 +60,7 @@ socket.onmessage = (event) => {
       document.getElementById('temp-value').innerText = data.value + ' °C';
       document.getElementById('temp-time').innerText = 'Mis à jour : ' + now;
       ajouterHistorique('Température', data.value + ' °C');
+      break;
     case "porte":
       const doorBadge = document.getElementById('door-status');
       const doorCard = document.getElementById('card-door');
@@ -73,6 +74,7 @@ socket.onmessage = (event) => {
         doorCard.classList.remove('alert');
       }
       ajouterHistorique('Porte d\'entrée', data.value);
+      break;
     case "alarme":
       const alarmBadge = document.getElementById('alarm-status');
       const alarmCard = document.getElementById('card-alarm');
@@ -87,11 +89,32 @@ socket.onmessage = (event) => {
         alarmCard.classList.remove('alert');
       }
       ajouterHistorique('Système d\'alarme', data.value);
+      break;
     case "lumiere":
       const etatTexte = data.value === 'ON' ? 'ALLUMÉ' : 'ÉTEINT';
       document.getElementById('light-state').innerText = etatTexte;
       ajouterHistorique('Éclairage Salon', etatTexte);
-
+      break;
+    case "mouvement":
+      const motionBadge = document.getElementById('motion-status');
+      const motionCard = document.getElementById('card-motion');
+      motionBadge.innerText = data.value;
+      document.getElementById('motion-time').innerText = 'Mis à jour : ' + now;
+      if (data.value === 'Détecté') {
+        motionBadge.classList.add('alert');
+        motionCard.classList.add('alert');
+      } else {
+        motionBadge.classList.remove('alert');
+        motionCard.classList.remove('alert');
+      }
+      ajouterHistorique('Mouvement', data.value);
+      break;
+    case "chauffage":
+      const heaterTexte = data.value === 'ON' ? 'ALLUMÉ' : 'ÉTEINT';
+      document.getElementById('heater-state').innerText = heaterTexte;
+      document.getElementById('heater-time').innerText = 'Mis à jour : ' + now;
+      ajouterHistorique('Chauffage', heaterTexte);
+      break;
   }
 };
 // 5. ENVOI DES COMMANDES VIA API REST (HTTP POST)
@@ -122,4 +145,16 @@ document.getElementById('btn-light-on').addEventListener('click', () => {
 });
 document.getElementById('btn-light-off').addEventListener('click', () => {
   envoyerCommandeREST('lumiere', 'OFF');
+});
+document.getElementById('btn-alarm-on').addEventListener('click', () => {
+  envoyerCommandeREST('alarme', 'ON');
+});
+document.getElementById('btn-alarm-off').addEventListener('click', () => {
+  envoyerCommandeREST('alarme', 'OFF');
+});
+document.getElementById('btn-heater-on').addEventListener('click', () => {
+  envoyerCommandeREST('chauffage', 'ON');
+});
+document.getElementById('btn-heater-off').addEventListener('click', () => {
+  envoyerCommandeREST('chauffage', 'OFF');
 });
