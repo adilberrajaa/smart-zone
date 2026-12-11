@@ -11,6 +11,7 @@ BROKER = os.getenv("MQTT_broker","broker")
 PORT = int(os.getenv("MQTT_PORT","1883"))
 PREFIX = "smartzone"
 INTERVAL = 5
+prochain_changement_porte = time.monotonic() + random.uniform(20, 40)
 
 #etats initiaux des objets(stocke les états)
 etats = {
@@ -39,8 +40,7 @@ def publier_etat(client,objet,valeur):
 def on_connect(client, userdata,flags,reason_code,properties):
     if reason_code==0:
         print("[MQTT] Connexion réussie")
-        for objet in ["lumiere", "alarme", "chauffage"]:
-            client.subscribe(f"{PREFIX}/{objet}/set", qos=1)
+        client.subscribe(f"{PREFIX}/+/set", qos=1)
         with verrou:
             for objet,valeur in etats.items():
                 publier_etat(client,objet,valeur)
@@ -85,6 +85,7 @@ def on_message(client,userdata,msg):
 
 #simulation des capteurs(genere nouvelles mesures)
 def simuler_capteurs(client):
+    global prochain_changement_porte
     with verrou:
 
         #capteur de temperature
@@ -96,10 +97,9 @@ def simuler_capteurs(client):
         etats["temperature"] = round(max(-5, min(35, temperature)), 1)
 
         #capteur de porte
-        etats["porte"] =random.choices(
-            ["Ouverte","Fermée"],
-            weights=[15, 85]
-        )[0]
+        if time.monotonic() >= prochain_changement_porte:
+          etats["porte"] = ("Ouverte" if etats["porte"] == "Fermée"else "Fermée")
+          prochain_changement_porte = (time.monotonic() + random.uniform(20, 40))
 
         #capteur de mouvement
         etats["mouvement"] =random.choices(
@@ -112,7 +112,7 @@ def simuler_capteurs(client):
             publier_etat(client,objet,etats[objet])
 
 
-#progrm principale(il demare et maintient la simulation
+#progrm principale(il demare et maintient la simulation)
 def main():
     client = mqtt.Client(
         mqtt.CallbackAPIVersion.VERSION2,
