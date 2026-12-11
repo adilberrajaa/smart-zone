@@ -6,13 +6,13 @@ import random
 import threading
 import paho.mqtt.client as mqtt
 
-#config mqtt
+#config mqtt(adresse du broker et le port)
 BROKER = os.getenv("MQTT_broker","broker")
 PORT = int(os.getenv("MQTT_PORT","1883"))
 PREFIX = "smartzone"
 INTERVAL = 5
 
-#etats initiaux des objets
+#etats initiaux des objets(stocke les états)
 etats = {
     "temperature": 20.0,
     "porte": "Fermée",
@@ -24,7 +24,7 @@ etats = {
 verrou = threading.Lock()
 connecte = threading.Event()
 
-#publication des etats
+#publication des etats(envoi en json)
 def publier_etat(client,objet,valeur):
     topic =f"{PREFIX}/{objet}/state"
     message =json.dumps({
@@ -48,13 +48,13 @@ def on_connect(client, userdata,flags,reason_code,properties):
     else:
         print(f"[MQTT] Erreur : {reason_code}")
 
-
+#detecte la perte de connexion
 def on_disconnect(client,userdata,flags,reason_code,properties):
     connecte.clear()
     print("[MQTT] Déconnecté")
 
 
-#reception des cmd
+#reception des cmd et execution(les cmd on et off)
 def on_message(client,userdata,msg):
     objet =msg.topic.split("/")[1]
     try:
@@ -83,7 +83,7 @@ def on_message(client,userdata,msg):
         publier_etat(client,objet,etats[objet])
 
 
-#simulation des capteurs
+#simulation des capteurs(genere nouvelles mesures)
 def simuler_capteurs(client):
     with verrou:
 
@@ -112,7 +112,7 @@ def simuler_capteurs(client):
             publier_etat(client,objet,etats[objet])
 
 
-#progrm principale
+#progrm principale(il demare et maintient la simulation
 def main():
     client = mqtt.Client(
         mqtt.CallbackAPIVersion.VERSION2,
