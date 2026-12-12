@@ -1,29 +1,143 @@
-#     Smart Zone
+# Smart Zone
 
-## Overview:
-Consiste à faire une modélisation simple entre une dashboard web personalisser du client, et des objets virtuelle est son status.
-## Scenario:
-Je suis dans une **Café** entrein de travailler, mais je trouve que meme après mon absence, la porte de mon appartement est devenu status:ouverte, ce dernier explique que j'ai un burgulur, ou je doit mettre le service sonnaires en execution.
-ou par example la temperature est vraiment froids, donc je mis le switch pour que si la temp est inférieure de 5, mis l'objet de chauffeur on execution de dégrées (temp + 20);
+**Un dashboard web pour surveiller et piloter des objets connectés… qui n'existent pas vraiment.**
 
-## Fonctionne:
-![Notre Plan](./docs/plan.png)
+Smart Zone, c'est notre projet de cours autour du cloud et de l'IoT. Au lieu d'acheter des capteurs et des actionneurs, on a tout simulé en Python : une porte, un capteur de mouvement, une température, une lampe, un chauffage et une alarme. Le tout communique en MQTT, passe par Node-RED, et finit dans un petit dashboard qui tourne dans Docker.
 
-## Roles: 
-Karim - Frontend Architect pour le dashboard et la connectivité avec node-red via REST API.
-Nassim - Organiseur des switch et fonction logic dans node red. (disussion end to end avec Karim et Adil)
-Adil - Créateur des objets vivant valable a faire l'action.
-Amara Mohamed Ali - Docker Builder, Database Schema ,finalizeur du plan technique.
-## TechStack:
-| Couche / Layer | Technologie | Rôle dans Smart Zone | Responsable |
-| :--- | :--- | :--- | :--- |
-| **Frontend (Dashboard)** | React (Vite+ framework) | Interface utilisateur, affichage des états en temps réel, historique et envoi des commandes via REST API. | **Karim** |
-| **Orchestration & Logique** | Node-RED | Exposition des endpoints REST API, règles d'automatisation (scénarios Absence/Présence, chauffage, alarme) et sauvegarde en base. | **Nassim** |
-| **Communication IoT** | Eclipse Mosquitto (MQTT) | Broker central assurant le transport des messages (topics `/state` et `/set`) entre les objets et Node-RED. | **Nassim & Adil** |
-| **Objets Virtuels (IoT)** | Python (`paho-mqtt`) | Simulation des capteurs (porte, température, mouvement) et des actionneurs (lampe, chauffage, alarme/sonnerie). | **Adil** |
-| **Base de Données** | SQLite *(ou PostgreSQL)* | Stockage persistant des états des équipements, de l'historique des commandes et du journal des événements. | **Amara Mohamed Ali** |
-| **Conteneurisation** | Docker & Docker Compose | Déploiement, mise en réseau et exécution isolée de tous les services sur une seule machine. | **Amara Mohamed Ali** |
+C'est un projet d'apprentissage, pas un produit fini. Il y a des morceaux très propres, d'autres encore en chantier, et c'est très bien comme ça.
+
+---
+
+## La démo
 
 <p align="center">
-  <i>Développé avec ❤️ pour un service dégital intélligent disponible à votre espace.</i>
+  <img src="./docs/demo-preview.gif" alt="Démo complète de Smart Zone" width="720">
+</p>
+
+<p align="center">
+  <a href="./docs/projet-cloud.webm"><b>▶ Voir la vidéo complète (1 min 19, WebM)</b></a>
+</p>
+
+Le GIF ci-dessus reprend toute la démo (la vidéo n'a pas de son). Si tu préfères la version WebM d'origine, le lien est juste au-dessus. On y voit le démarrage de la stack avec Docker Compose, les flows Node-RED, puis le dashboard en train de recevoir les états des objets et d'envoyer des commandes.
+
+## Le plan
+
+![Plan de l'architecture Smart Zone](./docs/plan.png)
+
+---
+
+## Le scénario
+
+Deux petites situations qui résument l'idée :
+
+**La porte suspecte.** Je suis au café en train de travailler. Je jette un œil au dashboard : la porte d'entrée est indiquée **ouverte**, alors que j'ai quitté mon appartement. Soit j'ai mal fermé, soit quelqu'un est entré. Je peux envoyer une commande d'alarme en MQTT (les boutons ne sont pas encore dans l'interface) et vérifier l'historique des derniers événements.
+
+**Le chauffage.** Il fait 3 °C dans le salon. Je passe le chauffage sur **ON**. La température simulée monte doucement, et le dashboard suit l'évolution en temps réel. Quand il fait bon, je repasse sur **OFF**.
+
+Bref : on voulait un système simple qui relie des objets virtuels à une interface, avec une vraie communication entre les services.
+
+---
+
+## Comment ça communique
+
+```
+Capteurs / actionneurs Python
+        │
+        │  MQTT : smartzone/<objet>/state  et  smartzone/<objet>/set
+        ▼
+Broker Mosquitto  ◄──────────────►  Node-RED
+                                      │  │
+                                      │  └──► SQLite (historique)
+                                      │
+                                      │  REST : POST /api/commandes
+                                      │  WebSocket : /ws/smarthome
+                                      ▼
+                                Dashboard web
+```
+
+En pratique :
+
+- les objets Python publient leur état sur MQTT toutes les 5 secondes ;
+- Mosquitto sert d'intermédiaire entre les objets et Node-RED ;
+- Node-RED reçoit les états, les pousse au dashboard en WebSocket, et transforme les commandes REST en messages MQTT ;
+- le dashboard affiche les cartes, les alertes et l'historique ;
+- SQLite doit garder une trace des états et des événements (voir la partie « ce qui reste à faire »).
+
+---
+
+## Les morceaux du projet
+
+| Dossier / fichier | Techno | À quoi ça sert | Qui s'en occupe |
+| :--- | :--- | :--- | :--- |
+| `web/` | HTML, CSS, JavaScript, nginx | Le dashboard : cartes, boutons ON/OFF, alertes et fenêtre d'historique. | Karim |
+| `devices/` | Python + `paho-mqtt` | Simule les six objets virtuels et répond aux commandes MQTT. | Adil |
+| `mosquitto/` | Eclipse Mosquitto 2 | Le broker MQTT. Pour l'instant, les connexions anonymes sont autorisées (uniquement pour le développement). | Nassim & Adil |
+| Node-RED | Node-RED | La logique : MQTT vers WebSocket, API REST, automatisations et écriture en base. | Nassim |
+| `data/` | SQLite | Le schéma de la base et le fichier `smartzone.db`. | Amara Mohamed Ali |
+| `docker-compose.yaml` | Docker Compose | Lance et relie tous les services sur un même réseau. | Amara Mohamed Ali |
+| `docs/` | — | Le plan, la vidéo et l'aperçu GIF. | Toute l'équipe |
+
+---
+
+## Ce qui marche aujourd'hui
+
+- Six objets virtuels : température, porte, mouvement, lumière, alarme et chauffage.
+- Publication des états en MQTT avec `retain`, donc un nouveau client reçoit tout de suite la dernière valeur connue.
+- Le dashboard se met à jour en temps réel via WebSocket.
+- Les cartes « Porte » et « Alarme » passent en rouge quand quelque chose cloche.
+- Les boutons de la lampe et du chauffage sont câblés vers l'API REST (avec un petit bug connu sur le chauffage, expliqué dans [COLLABORATION.md](./COLLABORATION.md)).
+- Une fenêtre d'historique garde les 20 derniers événements côté navigateur.
+- Toute la stack se lance avec Docker Compose.
+
+## Ce qui reste à faire
+
+On préfère le dire clairement, parce qu'un projet de cours sans liste de restes, c'est souvent un projet qui cache la poussière sous le tapis :
+
+- **Les flows Node-RED ne sont pas encore dans le dépôt.** En clonant le projet, Node-RED démarre vide : il faut recréer ou importer les flows (la procédure est dans [COLLABORATION.md](./COLLABORATION.md)).
+- **SQLite n'est pas encore branché de bout en bout.** Le schéma et le fichier existent, mais l'écriture automatique depuis Node-RED reste à finaliser.
+- **L'authentification MQTT est désactivée.** `allow_anonymous true`, c'est pratique pour tester, pas pour la production.
+- **L'alarme se commande en MQTT, mais pas encore depuis le dashboard.** La carte affiche son état, il manque les boutons `ON` / `OFF` dans l'interface.
+- **Les URLs sont en dur sur `localhost`.** Si on ouvre le dashboard depuis une autre machine, il faut adapter `web/app.js`.
+- **Il n'y a pas encore de tests automatisés.** On teste à la main, avec les logs et le dashboard.
+- **La gestion des erreurs côté front est minimale.** Les erreurs partent surtout dans la console du navigateur.
+
+---
+
+## Lancer le projet
+
+Le plus simple, si Docker est installé :
+
+```bash
+git clone git@github.com:adilberrajaa/projet-cloud.git
+cd projet-cloud
+docker compose up --build
+```
+
+Ensuite :
+
+- Dashboard : http://localhost:8080
+- Node-RED : http://localhost:1880
+- Broker MQTT : `localhost:1883`
+
+Pour tout comprendre service par service, lancer les composants séparément, tester MQTT, recréer les flows Node-RED ou contribuer au projet, lis **[COLLABORATION.md](./COLLABORATION.md)**. On y a mis les commandes, les ports, les topics et les erreurs qu'on a déjà rencontrées.
+
+---
+
+## L'équipe
+
+- **Karim** — dashboard et liaison avec Node-RED (WebSocket + REST).
+- **Nassim** — flows Node-RED, règles d'automatisation et discussions d'intégration avec Karim et Adil.
+- **Adil** — objets virtuels Python et communication MQTT.
+- **Amara Mohamed Ali** — Docker, schéma de base de données et plan technique.
+
+Projet réalisé dans le cadre de notre formation. Si tu repères une erreur, une amélioration ou une idée, ouvre une issue ou une pull request : on prend les retours avec plaisir.
+
+---
+
+## Licence
+
+MIT — voir [LICENSE](./LICENSE).
+
+<p align="center">
+  <i>Fait avec un peu de café, beaucoup de logs et quelques redémarrages de conteneurs.</i>
 </p>

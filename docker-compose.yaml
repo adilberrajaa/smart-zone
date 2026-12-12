@@ -22,15 +22,15 @@ services:
         - smartzone
   # l'apart de adil
   devices:
-    image: ./devices
+    build: ./devices
     container_name: smartzone_devices
-    environement:
+    environment:
       - MQTT_broker=broker # je doit le mettre on un variable d'environement
       - MQTT_PORT=1883
     networks:
       - smartzone
-  web:   
-    image: ./web
+  web:
+    build: ./web
     container_name: smartzone_dashboard
     ports:
       - "8080:80"
