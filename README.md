@@ -119,6 +119,8 @@ Ensuite :
 - Node-RED : http://localhost:1880
 - Broker MQTT : `localhost:1883`
 
+Si le port `1883` est déjà occupé (RabbitMQ avec son plugin MQTT, un autre broker…), la stack refusera de démarrer. La marche à suivre est dans la section « Erreurs fréquentes » de [COLLABORATION.md](./COLLABORATION.md).
+
 Pour tout comprendre service par service, lancer les composants séparément, tester MQTT, recréer les flows Node-RED ou contribuer au projet, lis **[COLLABORATION.md](./COLLABORATION.md)**. On y a mis les commandes, les ports, les topics et les erreurs qu'on a déjà rencontrées.
 
 ---

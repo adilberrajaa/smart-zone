@@ -27,8 +27,8 @@ services:
     build: ./devices
     container_name: smartzone_devices
     environment:
-      - MQTT_broker=broker # je doit le mettre on un variable d'environement
-      - MQTT_PORT=1883
+      - MQTT_broker=${MQTT_broker:-broker}
+      - MQTT_PORT=${MQTT_PORT:-1883}
     depends_on:
       - broker
     networks:

@@ -121,6 +121,29 @@ Petite précision : le dossier `node-red/` n'existe pas encore dans le dépôt. 
 
 C'est la méthode la plus simple pour voir le projet tourner.
 
+### Variables d'environnement (optionnel)
+
+Par défaut, le service `devices` utilise `MQTT_broker=broker` et `MQTT_PORT=1883`, donc tu n'as rien à configurer pour démarrer.
+
+Si tu veux changer ces valeurs sans toucher au `docker-compose.yaml` :
+
+```bash
+cp .env.example .env
+```
+
+Puis modifie `.env`. Docker Compose lit automatiquement ce fichier à la racine du projet.
+
+Deux précisions importantes :
+
+- `MQTT_PORT` est le port **à l'intérieur** du réseau Docker. Ce n'est pas le port publié sur ta machine. Si `1883` est déjà pris sur ton host, change le mapping `1883:1883` ou libère le port (voir la section RabbitMQ plus bas), pas cette variable.
+- `python devices/simulation.py` ne lit pas `.env` tout seul. En local, il faut exporter les variables ou les passer à la main :
+
+```bash
+export MQTT_broker=localhost
+export MQTT_PORT=1883
+python simulation.py
+```
+
 ### Démarrage
 
 ```bash
@@ -601,6 +624,58 @@ sudo lsof -i :1883
 ```
 
 Soit tu arrêtes l'autre programme, soit tu changes le port côté gauche dans `docker-compose.yaml` (par exemple `8081:80`).
+
+### `Bind for 0.0.0.0:1883 failed: port is already allocated`
+
+Le port MQTT est déjà pris. Sur la machine qui a servi à écrire ce guide, c'était **RabbitMQ** : il tourne avec le plugin MQTT, et ce plugin écoute justement sur `1883`.
+
+Pour vérifier :
+
+```bash
+ss -ltnp | grep 1883
+ps -eo user,pid,comm | grep -i rabbit
+cat /etc/rabbitmq/enabled_plugins
+systemctl status rabbitmq --no-pager
+```
+
+Si tu vois `rabbitmq_mqtt`, c'est bien lui.
+
+Trois solutions, selon ce que tu veux garder :
+
+**1. Tu n'utilises pas RabbitMQ pour autre chose**
+
+```bash
+sudo systemctl disable --now rabbitmq
+```
+
+**2. Tu utilises RabbitMQ, mais pas son MQTT**
+
+```bash
+sudo rabbitmq-plugins disable rabbitmq_mqtt
+sudo systemctl restart rabbitmq
+```
+
+RabbitMQ continue de tourner pour AMQP (`5672`) et l'interface web (`15672`), mais libère `1883`.
+
+**3. Tu gardes RabbitMQ tel quel**
+
+Change seulement le port côté hôte dans `docker-compose.yaml` :
+
+```yaml
+broker:
+  image: eclipse-mosquitto:2
+  ports:
+    - "1884:1883"
+```
+
+Les services Docker continuent de parler à `broker:1883` entre eux. Par contre, si tu lances le simulateur Python en local, il faudra utiliser `MQTT_PORT=1884`, et les clients MQTT du host aussi.
+
+Dans tous les cas, vérifie ensuite :
+
+```bash
+ss -ltnp | grep 1883
+docker compose up -d broker
+```
 
 ### Node-RED s'ouvre mais il n'y a aucun flow
 
