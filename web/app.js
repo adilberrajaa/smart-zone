@@ -6,7 +6,6 @@ const btnCloseHistory = document.getElementById('btn-close-history');
 
 btnOpenHistory.addEventListener('click', () => {
   modal.style.display = 'block';
-  chargerHistorique();
 });
 
 btnCloseHistory.addEventListener('click', () => {
@@ -23,60 +22,35 @@ window.addEventListener('click', (event) => {
 const socket = new WebSocket('ws://localhost:1880/ws/smarthome');
 
 socket.onopen = () => {
-  socket.send('snapshot');
   console.log('Connecté à Node-RED via WebSocket');
+  ajouterHistorique('Système', 'Connecté au serveur temps réel');
 };
 
 socket.onerror = (error) => {
   console.error('Erreur WebSocket :', error);
 };
-// 3. HISTORIQUE SQLITE — chaque page reprend avant le dernier ID affiché.
-const historyBody = document.getElementById('history-body');
-const historyStatus = document.getElementById('history-status');
-const olderButton = document.getElementById('history-older');
-const appareils = {
-  porte: "Porte d’entrée", alarme: 'Alarme', temperature: 'Température',
-  lumiere: 'Éclairage Salon', mouvement: 'Mouvement', chauffage: 'Chauffage'
-};
-let historyRequest;
-let dernierId;
-olderButton.addEventListener('click', () => chargerHistorique(dernierId));
+// 3. ENREGISTREMENT DANS L'HISTORIQUE
+// Ajoute dynamiquement chaque événement dans le tableau (limite à 20 lignes).
+function ajouterHistorique(appareil, etat) {
+  const tbody = document.getElementById('history-body');
+  const row = document.createElement('tr');
+  const now = new Date().toLocaleTimeString();
 
-async function chargerHistorique(before) {
-  historyRequest?.abort();
-  const request = new AbortController();
-  historyRequest = request;
-  if (!before) {
-    historyBody.replaceChildren();
-    historyBody.closest('.modal-body').scrollTop = 0;
-  }
-  olderButton.hidden = true;
-  historyStatus.textContent = 'Chargement…';
-  try {
-    const url = new URL('http://localhost:1880/api/history');
-    if (before) url.searchParams.set('before', before);
-    const response = await fetch(url, { signal: request.signal });
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    const events = await response.json();
-    if (request.signal.aborted) return;
-    for (const event of events) {
-      const row = historyBody.insertRow();
-      row.insertCell().textContent = new Date(event.ts).toLocaleString('fr-FR');
-      row.insertCell().textContent = appareils[event.device] ?? event.device;
-      row.insertCell().textContent = event.device === 'temperature' ? event.value + ' °C' : event.value;
-      dernierId = event.id;
-    }
-    olderButton.hidden = events.length < 20;
-    historyStatus.textContent = events.length ? '' : before ? 'Fin de l’historique.' : 'Aucun événement.';
-  } catch (error) {
-    if (request.signal.aborted) return;
-    historyStatus.textContent = 'Historique indisponible. Réessayez dans un instant.';
-    olderButton.hidden = !before;
+  row.innerHTML = `
+        <td>${now}</td>
+        <td><strong>${appareil}</strong></td>
+        <td>${etat}</td>
+    `;
+
+  tbody.insertBefore(row, tbody.firstChild);
+
+  if (tbody.children.length > 20) {
+    tbody.removeChild(tbody.lastChild);
   }
 }
 // 4. RÉCEPTION ET MISE À JOUR DES ÉTATS (TEMPS RÉEL)
 // Traite les messages JSON reçus de Node-RED (capteurs Python), met à jour
-// l'interface, déclenche les alertes visuelles.
+// l'interface, déclenche les alertes visuelles et alimente l'historique.
 socket.onmessage = (event) => {
   const data = JSON.parse(event.data);
   const now = new Date().toLocaleTimeString();
@@ -85,6 +59,7 @@ socket.onmessage = (event) => {
     case "temperature":
       document.getElementById('temp-value').innerText = data.value + ' °C';
       document.getElementById('temp-time').innerText = 'Mis à jour : ' + now;
+      ajouterHistorique('Température', data.value + ' °C');
       break;
     case "porte":
       const doorBadge = document.getElementById('door-status');
@@ -98,6 +73,7 @@ socket.onmessage = (event) => {
         doorBadge.classList.remove('alert');
         doorCard.classList.remove('alert');
       }
+      ajouterHistorique('Porte d\'entrée', data.value);
       break;
     case "alarme":
       const alarmBadge = document.getElementById('alarm-status');
@@ -112,11 +88,12 @@ socket.onmessage = (event) => {
         alarmBadge.classList.remove('alert');
         alarmCard.classList.remove('alert');
       }
+      ajouterHistorique('Système d\'alarme', data.value);
       break;
     case "lumiere":
       const etatTexte = data.value === 'ON' ? 'ALLUMÉ' : 'ÉTEINT';
       document.getElementById('light-state').innerText = etatTexte;
-      document.getElementById('light-time').innerText = 'Mis à jour : ' + now;
+      ajouterHistorique('Éclairage Salon', etatTexte);
       break;
     case "mouvement":
       const motionBadge = document.getElementById('motion-status');
@@ -130,11 +107,13 @@ socket.onmessage = (event) => {
         motionBadge.classList.remove('alert');
         motionCard.classList.remove('alert');
       }
+      ajouterHistorique('Mouvement', data.value);
       break;
     case "chauffage":
       const heaterTexte = data.value === 'ON' ? 'ALLUMÉ' : 'ÉTEINT';
       document.getElementById('heater-state').innerText = heaterTexte;
       document.getElementById('heater-time').innerText = 'Mis à jour : ' + now;
+      ajouterHistorique('Chauffage', heaterTexte);
       break;
   }
 };
@@ -150,7 +129,9 @@ async function envoyerCommandeREST(device, action) {
       body: JSON.stringify({ device: device, action: action })
     });
 
-    if (!response.ok) {
+    if (response.ok) {
+      ajouterHistorique('Commande REST', `${device} : ${action}`);
+    } else {
       console.error('Erreur serveur REST :', response.status);
     }
   } catch (error) {
@@ -159,12 +140,27 @@ async function envoyerCommandeREST(device, action) {
 }
 // 6. ÉCOUTEURS D'ÉVÉNEMENTS SUR LES BOUTONS D'ACTION
 // Associe les clics sur ON et OFF à l'appel de l'API REST.
-for (const [card, device] of Object.entries({
-  light: 'lumiere',
-  heater: 'chauffage',
-  alarm: 'alarme'
-})) {
-  for (const button of document.querySelectorAll(`#card-${card} button[data-cmd]`)) {
-    button.addEventListener('click', () => envoyerCommandeREST(device, button.dataset.cmd));
-  }
-}
+document.getElementById('btn-light-on').addEventListener('click', () => {
+  envoyerCommandeREST('lumiere', 'ON');
+});
+document.getElementById('btn-light-off').addEventListener('click', () => {
+  envoyerCommandeREST('lumiere', 'OFF');
+  document.getElementById('btn-chauffage-on').addEventListener('click', () => {
+  envoyerCommandeREST('chauffage', 'ON');
+});
+document.getElementById('btn-chauffage-off').addEventListener('click', () => {
+  envoyerCommandeREST('chauffage', 'OFF');
+});
+});
+document.getElementById('btn-alarm-on').addEventListener('click', () => {
+  envoyerCommandeREST('alarme', 'ON');
+});
+document.getElementById('btn-alarm-off').addEventListener('click', () => {
+  envoyerCommandeREST('alarme', 'OFF');
+});
+document.getElementById('btn-heater-on').addEventListener('click', () => {
+  envoyerCommandeREST('chauffage', 'ON');
+});
+document.getElementById('btn-heater-off').addEventListener('click', () => {
+  envoyerCommandeREST('chauffage', 'OFF');
+});

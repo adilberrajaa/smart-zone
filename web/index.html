@@ -30,7 +30,7 @@
                         <h3>Porte d'entrée</h3>
                     </div>
                     <div class="card-body">
-                        <p class="status-badge" id="door-status">—</p>
+                        <p class="status-badge" id="door-status">Fermée</p>
                     </div>
                     <div class="card-footer">
                         <small id="door-time">En attente...</small>
@@ -38,26 +38,23 @@
                 </div>
             </div>
             <div class="cards-grid">
-                <div class="card" id="card-light">
+             <div class="card" id="card-mouvement">
                     <div class="card-header">
-                        <span class="icon"></span>
-                        <h3>Éclairage Salon</h3>
+                        <h3>ٍٍCapteur Mouvement</h3>
                     </div>
                     <div class="card-body">
-                        <p>État réel : <strong id="light-state">—</strong></p>
-                        <button id="btn-light-on" class="btn-action" data-cmd="ON">ON</button>
-                        <button id="btn-light-off" class="btn-action" data-cmd="OFF">OFF</button>
+                        <p class="status-badge" id="mouvement-status">Désactivé</p>
                     </div>
                     <div class="card-footer">
-                        <small id="light-time">En attente...</small>
+                        <small id="mouvement-time">En attente...</small>
                     </div>
                 </div>
-                <div class="card" id="card-alarm">
+               <div class="card" id="card-alarm">
                     <div class="card-header">
-                        <h3>Système d'alarme</h3>
+                        <h3>ٍٍSystème d'alarme</h3>
                     </div>
                     <div class="card-body">
-                        <p class="status-badge" id="alarm-status">—</p>
+                        <p class="status-badge" id="alarm-status">Désactivé</p>
                         <button id="btn-alarm-on" class="btn-action" data-cmd="ON">ON</button>
                         <button id="btn-alarm-off" class="btn-action" data-cmd="OFF">OFF</button>
                     </div>
@@ -73,7 +70,7 @@
                         <h3>Capteur de mouvement</h3>
                     </div>
                     <div class="card-body">
-                        <p class="status-badge" id="motion-status">—</p>
+                        <p class="status-badge" id="motion-status">Non détecté</p>
                     </div>
                     <div class="card-footer">
                         <small id="motion-time">En attente...</small>
@@ -85,7 +82,7 @@
                         <h3>Chauffage</h3>
                     </div>
                     <div class="card-body">
-                        <p>État réel : <strong id="heater-state">—</strong></p>
+                        <p>État réel : <strong id="heater-state">ÉTEINT</strong></p>
                         <button id="btn-heater-on" class="btn-action" data-cmd="ON">ON</button>
                         <button id="btn-heater-off" class="btn-action" data-cmd="OFF">OFF</button>
                     </div>
@@ -106,17 +103,15 @@
                 <table class="history-table">
                     <thead>
                         <tr>
-                            <th>Date et heure</th>
+                            <th>Heure</th>
                             <th>Appareil</th>
-                            <th>Valeur</th>
+                            <th>État / Action</th>
                         </tr>
                     </thead>
                     <tbody id="history-body">
                     
                     </tbody>
                 </table>
-                <div id="history-status" role="status"></div>
-                <button type="button" id="history-older" hidden>Afficher les événements précédents</button>
             </div>
         </div>
     </div>

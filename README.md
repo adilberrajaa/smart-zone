@@ -30,7 +30,7 @@ Le GIF ci-dessus reprend toute la démo (la vidéo n'a pas de son). Si tu préf�
 
 Deux petites situations qui résument l'idée :
 
-**La porte suspecte.** Quand la porte est ouverte, Node-RED active l’alarme. Si je la désactive depuis le dashboard alors que la porte reste ouverte, la prochaine mesure de la porte la réactive.
+**La porte suspecte.** Je suis au café en train de travailler. Je jette un œil au dashboard : la porte d'entrée est indiquée **ouverte**, alors que j'ai quitté mon appartement. Soit j'ai mal fermé, soit quelqu'un est entré. Je peux envoyer une commande d'alarme en MQTT (les boutons ne sont pas encore dans l'interface) et vérifier l'historique des derniers événements.
 
 **Le chauffage.** Il fait 3 °C dans le salon. Je passe le chauffage sur **ON**. La température simulée monte doucement, et le dashboard suit l'évolution en temps réel. Quand il fait bon, je repasse sur **OFF**.
 
@@ -85,23 +85,18 @@ En pratique :
 - Publication des états en MQTT avec `retain`, donc un nouveau client reçoit tout de suite la dernière valeur connue.
 - Le dashboard se met à jour en temps réel via WebSocket.
 - Les cartes « Porte » et « Alarme » passent en rouge quand quelque chose cloche.
-- Les boutons de la lampe, du chauffage et de l’alarme envoient chacun une commande REST à l’appareil concerné.
-- La fenêtre Historique lit les événements SQLite par groupes de 20.
+- Les boutons de la lampe et du chauffage sont câblés vers l'API REST (avec un petit bug connu sur le chauffage, expliqué dans [COLLABORATION.md](./COLLABORATION.md)).
+- Une fenêtre d'historique garde les 20 derniers événements côté navigateur.
 - Toute la stack se lance avec Docker Compose.
-
-## Lire l’historique SQLite
-
-Dans l’onglet **2. REST API** de Node-RED, suivre le chemin `GET /api/history` → `Validate cursor` → `SQLite: read events` → `History JSON`.
-
-1. Ouvrir [les derniers événements](http://localhost:1880/api/history). Chaque objet JSON correspond à une ligne de la table `events`. Les mesures identiques sont conservées.
-2. Relever le dernier `id` renvoyé. Par exemple, si cet identifiant vaut 14000, ouvrir [la page précédente](http://localhost:1880/api/history?before=14000). Le nœud de validation transmet ce nombre dans `msg.params.$before`. La requête préparée sélectionne les lignes dont l’identifiant est strictement inférieur à cette valeur.
-3. Dans `web/app.js`, `chargerHistorique()` lit la réponse et ajoute une ligne par événement. Le navigateur affiche les dates UTC en heure locale. Fermer et rouvrir la fenêtre pour relire les dernières mesures.
 
 ## Ce qui reste à faire
 
 On préfère le dire clairement, parce qu'un projet de cours sans liste de restes, c'est souvent un projet qui cache la poussière sous le tapis :
 
+- **Les flows Node-RED ne sont pas encore dans le dépôt.** En clonant le projet, Node-RED démarre vide : il faut recréer ou importer les flows (la procédure est dans [COLLABORATION.md](./COLLABORATION.md)).
+- **SQLite n'est pas encore branché de bout en bout.** Le schéma et le fichier existent, mais l'écriture automatique depuis Node-RED reste à finaliser.
 - **L'authentification MQTT est désactivée.** `allow_anonymous true`, c'est pratique pour tester, pas pour la production.
+- **L'alarme se commande en MQTT, mais pas encore depuis le dashboard.** La carte affiche son état, il manque les boutons `ON` / `OFF` dans l'interface.
 - **Les URLs sont en dur sur `localhost`.** Si on ouvre le dashboard depuis une autre machine, il faut adapter `web/app.js`.
 - **Il n'y a pas encore de tests automatisés.** On teste à la main, avec les logs et le dashboard.
 - **La gestion des erreurs côté front est minimale.** Les erreurs partent surtout dans la console du navigateur.

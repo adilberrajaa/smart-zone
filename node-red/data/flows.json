@@ -71,28 +71,14 @@
         ]
     },
     {
-        "id": "node-ws-in",
-        "type": "websocket in",
-        "z": "tab-telemetry",
-        "name": "Dashboard snapshot",
-        "server": "cfg-ws-smarthome",
-        "client": "",
-        "x": 150,
-        "y": 60,
-        "wires": [
-            [
-                "node-json-ws"
-            ]
-        ]
-    },
-    {
         "id": "node-json-ws",
-        "type": "function",
+        "type": "json",
         "z": "tab-telemetry",
-        "name": "Cache & stream device states",
-        "func": "const states = context.get('states') || {};\n\n// Reply only to the browser requesting the current states.\nif (msg._session) {\n    if (msg.payload !== 'snapshot') return null;\n    return [Object.values(states).map(payload => ({ payload, _session: msg._session }))];\n}\n\nconst { device, value } = msg.payload || {};\nif (!device || value == null) return null;\nmsg.payload = JSON.stringify({ device, value });\nstates[device] = msg.payload;\ncontext.set('states', states);\nreturn msg;",
-        "outputs": 1,
-        "x": 440,
+        "name": "To JSON String",
+        "property": "payload",
+        "action": "str",
+        "pretty": false,
+        "x": 450,
         "y": 80,
         "wires": [
             [
@@ -282,102 +268,6 @@
         "x": 690,
         "y": 40,
         "wires": []
-    },
-    {
-        "id": "history-get",
-        "type": "http in",
-        "z": "tab-api",
-        "name": "GET /api/history",
-        "url": "/api/history",
-        "method": "get",
-        "upload": false,
-        "swaggerDoc": "",
-        "x": 130,
-        "y": 340,
-        "wires": [
-            [
-                "history-page"
-            ]
-        ]
-    },
-    {
-        "id": "history-page",
-        "type": "function",
-        "z": "tab-api",
-        "name": "Validate cursor",
-        "outputs": 2,
-        "func": "const before = msg.req.query.before;\nif (before !== undefined && (typeof before !== 'string' || !/^[1-9]\\d*$/.test(before) || !Number.isSafeInteger(Number(before)))) {\n    msg.statusCode = 400;\n    msg.payload = { error: 'Invalid before ID' };\n    return [null, msg];\n}\nmsg.params = { $before: before === undefined ? Number.MAX_SAFE_INTEGER : Number(before) };\nreturn [msg, null];",
-        "x": 360,
-        "y": 340,
-        "wires": [
-            [
-                "history-query"
-            ],
-            [
-                "history-response"
-            ]
-        ]
-    },
-    {
-        "id": "history-query",
-        "type": "sqlite",
-        "z": "tab-api",
-        "name": "SQLite: read events",
-        "mydb": "cfg-sqlite-db",
-        "sqlquery": "prepared",
-        "sql": "SELECT id, device, value, strftime('%Y-%m-%dT%H:%M:%SZ', ts) AS ts\nFROM events\nWHERE id < $before\nORDER BY id DESC\nLIMIT 20;",
-        "x": 600,
-        "y": 320,
-        "wires": [
-            [
-                "history-response"
-            ]
-        ]
-    },
-    {
-        "id": "history-response",
-        "type": "http response",
-        "z": "tab-api",
-        "name": "History JSON",
-        "statusCode": "",
-        "headers": {
-            "Cache-Control": "no-store"
-        },
-        "x": 860,
-        "y": 360,
-        "wires": []
-    },
-    {
-        "id": "history-catch",
-        "type": "catch",
-        "z": "tab-api",
-        "name": "History query failed",
-        "scope": [
-            "history-query"
-        ],
-        "uncaught": false,
-        "x": 350,
-        "y": 440,
-        "wires": [
-            [
-                "history-error"
-            ]
-        ]
-    },
-    {
-        "id": "history-error",
-        "type": "function",
-        "z": "tab-api",
-        "name": "History unavailable",
-        "outputs": 1,
-        "func": "msg.statusCode = 500;\nmsg.payload = { error: 'History unavailable' };\nreturn msg;",
-        "x": 600,
-        "y": 440,
-        "wires": [
-            [
-                "history-response"
-            ]
-        ]
     },
     {
         "id": "node-mqtt-in-auto",
