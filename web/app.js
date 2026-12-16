@@ -1,201 +1,170 @@
-const $ = selector => document.querySelector(selector);
-const api = `http://${location.hostname}:1880/api`;
-const labels = {temperature:'Température', humidite:'Humidité', co2:'CO₂', chauffage:'Chauffage', ventilation:'Ventilation'};
-const units = {temperature:'°C', humidite:'%', co2:'ppm'};
-const levels = {normal:'Normal', attention:'Attention', critique:'Critique', attente:'En attente'};
-const rooms = new Map();
-const cards = new Map();
-const time = ts => new Date(ts).toLocaleTimeString('fr-FR');
-function format(device, value) {
-  if (value == null) return '—';
-  return units[device] ? Number(value).toLocaleString('fr-FR') + ' ' + units[device] : value;
-}
+// 1. GESTION DE LA FENÊTRE MODALE (HISTORIQUE)
+// Gère l'ouverture et la fermeture de la fenêtre pop-up affichant l'historique.
+const modal = document.getElementById('history-modal');
+const btnOpenHistory = document.getElementById('btn-open-history');
+const btnCloseHistory = document.getElementById('btn-close-history');
 
-function element(tag, text, className) {
-  const el = document.createElement(tag);
-  el.textContent = text;
-  if (className) el.className = className;
-  return el;
-}
+btnOpenHistory.addEventListener('click', () => {
+  modal.style.display = 'block';
+  chargerHistorique();
+});
 
-function badge(level, prefix = '') {
-  const el = element('span', prefix + levels[level], 'status-badge');
-  el.dataset.level = level;
-  return el;
-}
+btnCloseHistory.addEventListener('click', () => {
+  modal.style.display = 'none';
+});
+// Ferme la fenêtre si l'utilisateur clique en dehors du contenu
+window.addEventListener('click', (event) => {
+  if (event.target === modal) {
+    modal.style.display = 'none';
+  }
+});
+// 2. CONNEXION WEBSOCKET EN TEMPS RÉEL
+// Établit une communication bidirectionnelle permanente avec Node-RED.
+const socket = new WebSocket('ws://localhost:1880/ws/smarthome');
 
-async function command(room, device, action, button) {
-  button.disabled = true;
-  $('#feedback').textContent = '';
+socket.onopen = () => {
+  socket.send('snapshot');
+  console.log('Connecté à Node-RED via WebSocket');
+};
+
+socket.onerror = (error) => {
+  console.error('Erreur WebSocket :', error);
+};
+// 3. HISTORIQUE SQLITE — chaque page reprend avant le dernier ID affiché.
+const historyBody = document.getElementById('history-body');
+const historyStatus = document.getElementById('history-status');
+const olderButton = document.getElementById('history-older');
+const appareils = {
+  porte: "Porte d’entrée", alarme: 'Alarme', temperature: 'Température',
+  lumiere: 'Éclairage Salon', mouvement: 'Mouvement', chauffage: 'Chauffage'
+};
+let historyRequest;
+let dernierId;
+olderButton.addEventListener('click', () => chargerHistorique(dernierId));
+
+async function chargerHistorique(before) {
+  historyRequest?.abort();
+  const request = new AbortController();
+  historyRequest = request;
+  if (!before) {
+    historyBody.replaceChildren();
+    historyBody.closest('.modal-body').scrollTop = 0;
+  }
+  olderButton.hidden = true;
+  historyStatus.textContent = 'Chargement…';
   try {
-    const res = await fetch(api + '/commandes', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({room,device,action})
+    const url = new URL('http://localhost:1880/api/history');
+    if (before) url.searchParams.set('before', before);
+    const response = await fetch(url, { signal: request.signal });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const events = await response.json();
+    if (request.signal.aborted) return;
+    for (const event of events) {
+      const row = historyBody.insertRow();
+      row.insertCell().textContent = new Date(event.ts).toLocaleString('fr-FR');
+      row.insertCell().textContent = appareils[event.device] ?? event.device;
+      row.insertCell().textContent = event.device === 'temperature' ? event.value + ' °C' : event.value;
+      dernierId = event.id;
+    }
+    olderButton.hidden = events.length < 20;
+    historyStatus.textContent = events.length ? '' : before ? 'Fin de l’historique.' : 'Aucun événement.';
+  } catch (error) {
+    if (request.signal.aborted) return;
+    historyStatus.textContent = 'Historique indisponible. Réessayez dans un instant.';
+    olderButton.hidden = !before;
+  }
+}
+// 4. RÉCEPTION ET MISE À JOUR DES ÉTATS (TEMPS RÉEL)
+// Traite les messages JSON reçus de Node-RED (capteurs Python), met à jour
+// l'interface, déclenche les alertes visuelles.
+socket.onmessage = (event) => {
+  const data = JSON.parse(event.data);
+  const now = new Date().toLocaleTimeString();
+  // savoir quelle objet virtuel et utilisé pour l'alerte
+  switch (data.device) {
+    case "temperature":
+      document.getElementById('temp-value').innerText = data.value + ' °C';
+      document.getElementById('temp-time').innerText = 'Mis à jour : ' + now;
+      break;
+    case "porte":
+      const doorBadge = document.getElementById('door-status');
+      const doorCard = document.getElementById('card-door');
+      doorBadge.innerText = data.value;
+      document.getElementById('door-time').innerText = 'Mis à jour : ' + now;
+      if (data.value === 'Ouverte') {
+        doorBadge.classList.add('alert');
+        doorCard.classList.add('alert');
+      } else {
+        doorBadge.classList.remove('alert');
+        doorCard.classList.remove('alert');
+      }
+      break;
+    case "alarme":
+      const alarmBadge = document.getElementById('alarm-status');
+      const alarmCard = document.getElementById('card-alarm');
+      alarmBadge.innerText = data.value;
+      document.getElementById('alarm-time').innerText = 'Mis à jour : ' + now;
+
+      if (data.value.includes('Activé')) {
+        alarmBadge.classList.add('alert');
+        alarmCard.classList.add('alert');
+      } else {
+        alarmBadge.classList.remove('alert');
+        alarmCard.classList.remove('alert');
+      }
+      break;
+    case "lumiere":
+      const etatTexte = data.value === 'ON' ? 'ALLUMÉ' : 'ÉTEINT';
+      document.getElementById('light-state').innerText = etatTexte;
+      document.getElementById('light-time').innerText = 'Mis à jour : ' + now;
+      break;
+    case "mouvement":
+      const motionBadge = document.getElementById('motion-status');
+      const motionCard = document.getElementById('card-motion');
+      motionBadge.innerText = data.value;
+      document.getElementById('motion-time').innerText = 'Mis à jour : ' + now;
+      if (data.value === 'Détecté') {
+        motionBadge.classList.add('alert');
+        motionCard.classList.add('alert');
+      } else {
+        motionBadge.classList.remove('alert');
+        motionCard.classList.remove('alert');
+      }
+      break;
+    case "chauffage":
+      const heaterTexte = data.value === 'ON' ? 'ALLUMÉ' : 'ÉTEINT';
+      document.getElementById('heater-state').innerText = heaterTexte;
+      document.getElementById('heater-time').innerText = 'Mis à jour : ' + now;
+      break;
+  }
+};
+// 5. ENVOI DES COMMANDES VIA API REST (HTTP POST)
+// Transmet les actions de contrôle à Node-RED via une requête fetch.
+async function envoyerCommandeREST(device, action) {
+  try {
+    const response = await fetch('http://localhost:1880/api/commandes', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ device: device, action: action })
     });
-    if (!res.ok) throw new Error(res.status);
-    // Seul le retour MQTT de la salle confirme l'état des boutons.
-  } catch {
-    $('#feedback').textContent = `Échec de la commande · ${room} · ${labels[device]}`;
-  } finally {
-    button.disabled = false;
-  }
-}
 
-function createRoom(room, profile) {
-  const section = $('#room').content.firstElementChild.cloneNode(true);
-  section.id = room;
-  section.querySelector('h2 span').textContent = `${room} — ${profile.name}`;
-  section.querySelector('h2 small').textContent =
-    `${profile.occupancy} / ${profile.capacity} places occupées · Exposition ${profile.exposure}`;
-
-  for (const device of ['temperature','humidite','co2','level','ventilation','chauffage']) {
-    const card = $('#card').content.firstElementChild.cloneNode(true);
-    card.dataset.device = device;
-    card.querySelector('h3').textContent = labels[device] || 'État de la salle';
-    const body = card.querySelector('.card-body');
-    if (device in units) {
-      body.append(element('p','—','value'));
-    } else if (device !== 'level') {
-      const state = element('p','État réel : ');
-      state.append(element('strong','—'));
-      body.append(state);
-      for (const action of ['ON','OFF']) {
-        const button = element('button',action,'btn-action');
-        button.dataset.action = action;
-        button.setAttribute('aria-label', `${room} ${labels[device]} ${action}`);
-        button.onclick = () => command(room,device,action,button);
-        body.append(button);
-      }
+    if (!response.ok) {
+      console.error('Erreur serveur REST :', response.status);
     }
-    section.querySelector('.cards-grid').append(card);
-  }
-  cards.set(room,section);
-  const link = element('a',room,'btn-header');
-  link.href = '#' + room;
-  link.append(badge('attente'));
-  $('#summary').append(link);
-  const ids = Array.from(cards.keys()).sort();
-  $('#rooms').replaceChildren(...ids.map(id => cards.get(id)));
-  for (const id of ids) $('#summary').append($(`a[href="#${id}"]`));
-  $('#filter').add(new Option(room,room));
-  return section;
-}
-
-function render(data) {
-  const {room,profile,state,status,level,ts} = data;
-  rooms.set(room,data);
-  const section = cards.get(room) || createRoom(room,profile);
-  $(`a[href="#${room}"] .status-badge`).replaceWith(badge(level));
-  for (const card of section.querySelectorAll('.card')) {
-    const key = card.dataset.device;
-    const severity = key === 'level' ? level : status[key];
-    card.classList.toggle('alert', severity === 'critique');
-    card.classList.toggle('warning', severity === 'attention');
-    card.classList.toggle('active', key === 'level' && level === 'normal');
-    card.querySelector('small').textContent = 'Mis à jour : ' + time(ts);
-    if (key === 'level') {
-      card.querySelector('.card-body').replaceChildren(badge(level));
-    } else if (key in units) {
-      card.querySelector('.value').textContent = format(key,state[key]);
-      const footer = card.querySelector('.card-footer');
-      footer.querySelector('.status-badge')?.remove();
-      if (severity) footer.append(badge(severity));
-    } else {
-      card.querySelector('strong').textContent = state[key] || '—';
-      for (const button of card.querySelectorAll('.btn-action')) {
-        button.setAttribute('aria-pressed', state[key] === button.dataset.action);
-      }
-    }
-  }
-  renderAlerts();
-}
-
-function renderAlerts() {
-  const events = [];
-  for (const {room,level,status,state} of rooms.values()) {
-    for (const [key, severity] of Object.entries(status)) {
-      if (severity === 'normal') continue;
-      const row = element('div','','event');
-      row.append(badge(severity),element('b',room),element('span',labels[key]),
-        element('strong',format(key,state[key])));
-      events.push(row);
-    }
-  }
-  $('#alerts').replaceChildren(...(events.length ? events : [element('p','Aucune alerte active.')]));
-}
-
-function connect() {
-  const socket = new WebSocket(`ws://${location.hostname}:1880/ws/smarthome`);
-  const indicator = $('#connection');
-  let timeout;
-  function check() {
-    clearTimeout(timeout);
-    timeout = setTimeout(() => socket.close(), 16000);
-  }
-  socket.onopen = () => { socket.send('snapshot'); check(); };
-  socket.onmessage = event => {
-    check();
-    indicator.className = '';
-    indicator.textContent = '● En direct';
-    render(JSON.parse(event.data));
-  };
-  socket.onclose = () => {
-    clearTimeout(timeout);
-    indicator.className = 'off';
-    indicator.textContent = 'Hors ligne · Reconnexion…';
-    setTimeout(connect,2500);
-  };
-}
-connect();
-
-// Pagination par identifiant, indépendante des mesures reçues entre deux pages.
-const dialog = $('dialog');
-const filter = $('#filter');
-const alerts = $('#only-alerts');
-const older = $('#older');
-let request, lastId;
-async function historyPage(before) {
-  request?.abort();
-  const controller = new AbortController();
-  request = controller;
-  const url = new URL(api + '/history');
-  if (filter.value) url.searchParams.set('room',filter.value);
-  if (alerts.checked) url.searchParams.set('alerts','1');
-  if (before) url.searchParams.set('before',before);
-  else {
-    $('#rows').replaceChildren();
-    dialog.querySelector('.modal-body').scrollTop = 0;
-  }
-  older.hidden = true;
-  $('#message').textContent = 'Chargement…';
-  try {
-    const res = await fetch(url,{signal:controller.signal});
-    if (!res.ok) throw new Error(res.status);
-    const entries = await res.json();
-    if (controller.signal.aborted) return;
-    for (const event of entries) {
-      const row = $('#rows').insertRow();
-      const description = event.alert === 'Retour à la normale' ? event.alert : levels[event.level] || 'État confirmé';
-      for (const v of [new Date(event.ts).toLocaleString('fr-FR'),event.room,labels[event.device],
-        format(event.device,event.value),description]) row.insertCell().textContent = v;
-      lastId = event.id;
-    }
-    older.hidden = entries.length < 20;
-    $('#message').textContent = entries.length ? '' : before ? 'Fin de l’historique.' : 'Aucun événement.';
-  } catch {
-    if (controller.signal.aborted) return;
-    $('#message').textContent = 'Historique indisponible. Veuillez réessayer.';
-    older.hidden = !before;
+  } catch (error) {
+    console.error('Impossible de joindre l\'API REST :', error);
   }
 }
-function openHistory(onlyAlerts) {
-  filter.value = '';
-  alerts.checked = onlyAlerts;
-  dialog.showModal();
-  historyPage();
+// 6. ÉCOUTEURS D'ÉVÉNEMENTS SUR LES BOUTONS D'ACTION
+// Associe les clics sur ON et OFF à l'appel de l'API REST.
+for (const [card, device] of Object.entries({
+  light: 'lumiere',
+  heater: 'chauffage',
+  alarm: 'alarme'
+})) {
+  for (const button of document.querySelectorAll(`#card-${card} button[data-cmd]`)) {
+    button.addEventListener('click', () => envoyerCommandeREST(device, button.dataset.cmd));
+  }
 }
-$('#history').onclick = () => openHistory(false);
-$('#alert-log').onclick = () => openHistory(true);
-$('#close').onclick = () => dialog.close();
-filter.onchange = alerts.onchange = $('#refresh').onclick = () => historyPage();
-older.onclick = () => historyPage(lastId);

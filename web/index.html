@@ -1,65 +1,125 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Smart Zone · Supervision des salles</title>
-  <link rel="stylesheet" href="style.css">
-  <script defer src="app.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Home Dashboard</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="topbar">
-  <h1>Smart Zone Supervision</h1>
-  <span id="connection" role="status">Connexion…</span>
-  <button id="history" class="btn-header">Historique</button>
-</header>
-<main class="container">
-  <nav id="summary" aria-label="Accès aux salles"></nav>
-  <p id="feedback" role="status"></p>
-  <section id="rooms" aria-label="Salles"><p>En attente des premières mesures…</p></section>
-  <p class="note">Régulation automatique active · Une commande manuelle peut être corrigée à la prochaine mesure, toutes les 5 secondes.</p>
-  <section class="alerts">
-    <h2>Alertes actives<button class="btn-header" id="alert-log">Journal des alertes</button></h2>
-    <div id="alerts" aria-live="polite"></div>
-  </section>
-  <details><summary>Seuils de simulation et régulation</summary>
-    <p>Le niveau le plus élevé des trois indicateurs détermine l’état de la salle. Les valeurs hors de la plage normale et sous le niveau critique déclenchent une attention.</p>
-    <div class="scroll"><table class="history-table"><thead><tr><th>Indicateur</th><th>Normal</th><th>Critique</th><th>Régulation</th></tr></thead>
-    <tbody>
-      <tr><td>Température</td><td>18 à 26 °C</td><td>&lt; 15 ou &gt; 30 °C</td><td>Chauffage ON sous 18 °C, OFF dès 21 °C</td></tr>
-      <tr><td>Humidité</td><td>40 à 60 %</td><td>&lt; 30 ou &gt; 70 %</td><td>Surveillance seule</td></tr>
-      <tr><td>CO₂</td><td>&lt; 800 ppm</td><td>≥ 1 200 ppm</td><td>Ventilation ON dès 1 000 ppm, OFF sous 800 ppm</td></tr>
-    </tbody></table></div>
-  </details>
-</main>
-<template id="room">
-  <article>
-    <h2 class="room-title"><span></span><small></small></h2>
-    <div class="cards-grid"></div>
-  </article>
-</template>
-<template id="card">
-  <div class="card">
-    <div class="card-header"><h3></h3></div>
-    <div class="card-body"></div>
-    <div class="card-footer"><small>En attente...</small></div>
-  </div>
-</template>
-<dialog class="modal-content" aria-labelledby="title">
-  <div class="modal-header">
-    <h3 id="title">Historique des événements</h3>
-    <button id="close" class="close-btn" aria-label="Fermer">×</button>
-  </div>
-  <div class="modal-body">
-  <div class="filters">
-    <select id="filter" aria-label="Salle"><option value="">Toutes les salles</option></select>
-    <label><input type="checkbox" id="only-alerts"> Alertes et retours à la normale</label>
-    <button class="btn-header" id="refresh">Actualiser</button>
-  </div>
-  <div class="scroll"><table class="history-table"><thead><tr><th>Date et heure</th><th>Salle</th><th>Indicateur</th><th>Valeur</th><th>État / événement</th></tr></thead>
-    <tbody id="rows"></tbody></table></div>
-  <p id="message" role="status"></p>
-  <button class="btn-header" id="older" hidden>Afficher les événements précédents</button>
-  </div>
-</dialog>
-</body></html>
+    <header class="topbar">
+        <h1>Smart Home Supervision</h1>
+        <button id="btn-open-history" class="btn-header">Historique</button>
+    </header>
+    <main class="container">
+        <section>
+            <div class="cards-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Température</h3>
+                    </div>
+                    <div class="card-body">
+                        <p class="value" id="temp-value">-- °C</p>
+                    </div>
+                    <div class="card-footer">
+                        <small id="temp-time">En attente...</small>
+                    </div>
+                </div>
+                <div class="card" id="card-door">
+                    <div class="card-header">
+                        <h3>Porte d'entrée</h3>
+                    </div>
+                    <div class="card-body">
+                        <p class="status-badge" id="door-status">—</p>
+                    </div>
+                    <div class="card-footer">
+                        <small id="door-time">En attente...</small>
+                    </div>
+                </div>
+            </div>
+            <div class="cards-grid">
+                <div class="card" id="card-light">
+                    <div class="card-header">
+                        <span class="icon"></span>
+                        <h3>Éclairage Salon</h3>
+                    </div>
+                    <div class="card-body">
+                        <p>État réel : <strong id="light-state">—</strong></p>
+                        <button id="btn-light-on" class="btn-action" data-cmd="ON">ON</button>
+                        <button id="btn-light-off" class="btn-action" data-cmd="OFF">OFF</button>
+                    </div>
+                    <div class="card-footer">
+                        <small id="light-time">En attente...</small>
+                    </div>
+                </div>
+                <div class="card" id="card-alarm">
+                    <div class="card-header">
+                        <h3>Système d'alarme</h3>
+                    </div>
+                    <div class="card-body">
+                        <p class="status-badge" id="alarm-status">—</p>
+                        <button id="btn-alarm-on" class="btn-action" data-cmd="ON">ON</button>
+                        <button id="btn-alarm-off" class="btn-action" data-cmd="OFF">OFF</button>
+                    </div>
+                    <div class="card-footer">
+                        <small id="alarm-time">En attente...</small>
+                    </div>
+                </div>
+            </div>
+            <div class="cards-grid">
+                <div class="card" id="card-motion">
+                    <div class="card-header">
+                        <span class="icon"></span>
+                        <h3>Capteur de mouvement</h3>
+                    </div>
+                    <div class="card-body">
+                        <p class="status-badge" id="motion-status">—</p>
+                    </div>
+                    <div class="card-footer">
+                        <small id="motion-time">En attente...</small>
+                    </div>
+                </div>
+                <div class="card" id="card-heater">
+                    <div class="card-header">
+                        <span class="icon"></span>
+                        <h3>Chauffage</h3>
+                    </div>
+                    <div class="card-body">
+                        <p>État réel : <strong id="heater-state">—</strong></p>
+                        <button id="btn-heater-on" class="btn-action" data-cmd="ON">ON</button>
+                        <button id="btn-heater-off" class="btn-action" data-cmd="OFF">OFF</button>
+                    </div>
+                    <div class="card-footer">
+                        <small id="heater-time">En attente...</small>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+    <div id="history-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Historique des événements</h3>
+                <span id="btn-close-history" class="close-btn">&times;</span>
+            </div>
+            <div class="modal-body">
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>Date et heure</th>
+                            <th>Appareil</th>
+                            <th>Valeur</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-body">
+                    
+                    </tbody>
+                </table>
+                <div id="history-status" role="status"></div>
+                <button type="button" id="history-older" hidden>Afficher les événements précédents</button>
+            </div>
+        </div>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>

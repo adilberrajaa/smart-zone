@@ -1,5 +1,0 @@
-{
-  "A101": {"name":"Salle de cours", "capacity":30, "occupancy":25, "exposure":"Sud", "computers":0, "temperature":24, "humidite":55, "co2":650},
-  "B202": {"name":"Laboratoire", "capacity":20, "occupancy":12, "exposure":"Nord", "computers":0, "temperature":17, "humidite":45, "co2":600},
-  "C303": {"name":"Salle informatique", "capacity":25, "occupancy":20, "exposure":"Ouest", "computers":20, "temperature":26, "humidite":60, "co2":1250}
-}

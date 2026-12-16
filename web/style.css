@@ -4,7 +4,6 @@
 @import './styles/layout.css';
 @import './styles/cards.css';
 @import './styles/buttons.css';
-@import './styles/rooms.css';
 
 * {
     box-sizing: border-box;
