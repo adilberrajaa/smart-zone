@@ -361,7 +361,7 @@ Pour ajouter un bouton de commande, utilise la fonction existante :
 envoyerCommandeREST('lumiere', 'ON');
 ```
 
-**Bug connu :** dans `app.js`, les écouteurs des boutons du chauffage sont imbriqués dans l'écouteur du bouton `OFF` de la lumière. Résultat : les boutons du chauffage ne répondent qu'après avoir cliqué sur `OFF` pour la lumière. C'est à corriger, et c'est une bonne première contribution si tu veux te lancer.
+Chaque bouton porte un attribut `data-cmd` qui vaut `ON` ou `OFF`. Dans `app.js`, chaque carte est associée à un seul appareil. À l’ouverture de la connexion WebSocket, le navigateur envoie `snapshot` pour recevoir les derniers états connus de Node-RED.
 
 ### 5.4. Node-RED — le dossier qui manque encore
 
