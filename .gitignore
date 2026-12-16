@@ -1,0 +1,4 @@
+# Fichier vide créé sur l’hôte par le montage Docker des profils.
+/node-red/data/rooms.json
+__pycache__/
+.~lock.*#

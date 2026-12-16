@@ -18,7 +18,7 @@
         "type": "tab",
         "label": "3. Automation",
         "disabled": false,
-        "info": "Automation rules for Smart Zone (heating on cold temp, alarm on door open)."
+        "info": "Régulation indépendante par salle, avec hystérésis."
     },
     {
         "id": "cfg-mqtt-broker",
@@ -50,23 +50,20 @@
         "id": "node-mqtt-in-state",
         "type": "mqtt in",
         "z": "tab-telemetry",
-        "name": "MQTT State (smartzone/+/state)",
-        "topic": "smartzone/+/state",
+        "name": "États des salles",
+        "topic": "smartzone/+/+/state",
         "qos": "1",
         "datatype": "json",
         "broker": "cfg-mqtt-broker",
         "nl": false,
-        "rap": true,
+        "rap": false,
         "rh": 0,
         "inputs": 0,
         "x": 170,
         "y": 140,
         "wires": [
             [
-                "node-json-ws",
-                "node-fn-upsert-device",
-                "node-fn-insert-event",
-                "node-debug-state"
+                "node-json-ws"
             ]
         ]
     },
@@ -89,14 +86,20 @@
         "id": "node-json-ws",
         "type": "function",
         "z": "tab-telemetry",
-        "name": "Cache & stream device states",
-        "func": "const states = context.get('states') || {};\n\n// Reply only to the browser requesting the current states.\nif (msg._session) {\n    if (msg.payload !== 'snapshot') return null;\n    return [Object.values(states).map(payload => ({ payload, _session: msg._session }))];\n}\n\nconst { device, value } = msg.payload || {};\nif (!device || value == null) return null;\nmsg.payload = JSON.stringify({ device, value });\nstates[device] = msg.payload;\ncontext.set('states', states);\nreturn msg;",
-        "outputs": 1,
+        "name": "Salles, seuils et alertes",
+        "func": "const campus = global.get('campus');\nconst cache = context.get('rooms') || {};\nif (msg._session) {\n    if (msg.payload !== 'snapshot') return null;\n    return [Object.values(cache).map(item => ({\n        _session: msg._session, payload: JSON.stringify(item)\n    })), null, null];\n}\nconst event = msg.payload;\nif (!event || !campus.valid(event, msg.topic)) return null;\nconst {room, device, value} = event;\nconst {snapshot, alert} = campus.update(event, cache[room]);\ncache[room] = snapshot;\ncontext.set('rooms', cache);\nconst ws = {payload: JSON.stringify(snapshot)};\n// Un état conservé par Mosquitto initialise le cache sans créer de faux relevé.\nif (msg.retain) return [ws, null, null];\nconst row = {params: {\n    $room: room, $device: device, $value: String(value),\n    $level: snapshot.status[device] || null, $alert: alert\n}};\nreturn [ws, row, {payload: event, state: snapshot.state}];",
+        "outputs": 3,
         "x": 440,
-        "y": 80,
+        "y": 120,
         "wires": [
             [
                 "node-ws-out"
+            ],
+            [
+                "node-sqlite-events"
+            ],
+            [
+                "to-regulation"
             ]
         ]
     },
@@ -112,89 +115,18 @@
         "wires": []
     },
     {
-        "id": "node-fn-upsert-device",
-        "type": "function",
-        "z": "tab-telemetry",
-        "name": "Prepare Device Upsert",
-        "func": "if (!msg.payload || !msg.payload.device ||\n    msg.payload.value === undefined || msg.payload.value === null) {\n    return null;\n}\n\nconst device = String(msg.payload.device).replace(/'/g, \"''\");\nconst value = String(msg.payload.value).replace(/'/g, \"''\");\n\nmsg.topic =\n    \"INSERT OR REPLACE INTO devices (device, value, updated_at) \" +\n    \"VALUES ('\" + device + \"', '\" + value + \"', datetime('now'));\";\n\nreturn msg;",
-        "outputs": 1,
-        "timeout": 0,
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 460,
-        "y": 140,
-        "wires": [
-            [
-                "node-sqlite-devices"
-            ]
-        ]
-    },
-    {
-        "id": "node-sqlite-devices",
-        "type": "sqlite",
-        "z": "tab-telemetry",
-        "mydb": "cfg-sqlite-db",
-        "sqlquery": "msg.topic",
-        "sql": "INSERT OR REPLACE INTO devices (device, value, updated_at) VALUES ($device, $value, datetime('now'));",
-        "name": "SQLite: devices",
-        "x": 680,
-        "y": 140,
-        "wires": [
-            []
-        ]
-    },
-    {
-        "id": "node-fn-insert-event",
-        "type": "function",
-        "z": "tab-telemetry",
-        "name": "Prepare Event Insert",
-        "func": "if (!msg.payload || !msg.payload.device ||\n    msg.payload.value === undefined || msg.payload.value === null) {\n    return null;\n}\n\nconst device = String(msg.payload.device).replace(/'/g, \"''\");\nconst value = String(msg.payload.value).replace(/'/g, \"''\");\n\nmsg.topic =\n    \"INSERT INTO events (device, value, ts) \" +\n    \"VALUES ('\" + device + \"', '\" + value + \"', datetime('now'));\";\n\nreturn msg;",
-        "outputs": 1,
-        "timeout": 0,
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 460,
-        "y": 200,
-        "wires": [
-            [
-                "node-sqlite-events"
-            ]
-        ]
-    },
-    {
         "id": "node-sqlite-events",
         "type": "sqlite",
         "z": "tab-telemetry",
         "mydb": "cfg-sqlite-db",
-        "sqlquery": "msg.topic",
-        "sql": "INSERT INTO events (device, value, ts) VALUES ($device, $value, datetime('now'));",
-        "name": "SQLite: events",
-        "x": 680,
-        "y": 200,
+        "sqlquery": "prepared",
+        "sql": "INSERT INTO room_events(room,device,value,level,alert) VALUES ($room,$device,$value,$level,$alert);",
+        "name": "SQLite : relevés et alertes",
+        "x": 740,
+        "y": 150,
         "wires": [
             []
         ]
-    },
-    {
-        "id": "node-debug-state",
-        "type": "debug",
-        "z": "tab-telemetry",
-        "name": "Debug State",
-        "active": false,
-        "tosidebar": true,
-        "console": false,
-        "tostatus": false,
-        "complete": "payload",
-        "targetType": "msg",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 430,
-        "y": 260,
-        "wires": []
     },
     {
         "id": "node-http-in-cmd",
@@ -218,7 +150,7 @@
         "type": "function",
         "z": "tab-api",
         "name": "Validate & Build MQTT Command",
-        "func": "const body = msg.payload || {};\nconst device = typeof body.device === 'string' ? body.device.trim() : '';\nconst action = typeof body.action === 'string' ? body.action.trim().toUpperCase() : '';\n\nconst allowedDevices = ['lumiere', 'alarme', 'chauffage'];\nconst allowedActions = ['ON', 'OFF'];\n\nif (!allowedDevices.includes(device) || !allowedActions.includes(action)) {\n    msg.statusCode = 400;\n    msg.payload = { error: 'Invalid device or action' };\n    return [null, msg];\n}\n\nconst mqttMsg = {\n    topic: `smartzone/${device}/set`,\n    payload: action\n};\n\nmsg.statusCode = 200;\nmsg.payload = { status: 'ok', device, action };\nreturn [mqttMsg, msg];",
+        "func": "const {room,device,action} = msg.payload || {};\nconst cmd = global.get('campus').command(room,device,action);\nmsg.statusCode = cmd ? 200 : 400;\nmsg.payload = cmd ? {room,device,action} : {error:'Commande invalide'};\nreturn [cmd, msg];",
         "outputs": 2,
         "timeout": 0,
         "noerr": 0,
@@ -241,7 +173,7 @@
         "id": "node-mqtt-out-cmd",
         "type": "mqtt out",
         "z": "tab-api",
-        "name": "MQTT Set (smartzone/+/set)",
+        "name": "Commandes par salle",
         "topic": "",
         "qos": "1",
         "retain": "false",
@@ -306,7 +238,7 @@
         "z": "tab-api",
         "name": "Validate cursor",
         "outputs": 2,
-        "func": "const before = msg.req.query.before;\nif (before !== undefined && (typeof before !== 'string' || !/^[1-9]\\d*$/.test(before) || !Number.isSafeInteger(Number(before)))) {\n    msg.statusCode = 400;\n    msg.payload = { error: 'Invalid before ID' };\n    return [null, msg];\n}\nmsg.params = { $before: before === undefined ? Number.MAX_SAFE_INTEGER : Number(before) };\nreturn [msg, null];",
+        "func": "const {before,room,alerts} = msg.req.query;\nconst rooms = global.get('campus').rooms;\nif ((room !== undefined && (typeof room !== 'string' || !Object.hasOwn(rooms,room))) ||\n    (alerts !== undefined && alerts !== '1') ||\n    (before !== undefined && (typeof before !== 'string' || !/^[1-9]\\d*$/.test(before) || !Number.isSafeInteger(Number(before))))) {\n    msg.statusCode = 400;\n    msg.payload = {error:'Filtre invalide'};\n    return [null,msg];\n}\nmsg.params = {$before: Number(before || Number.MAX_SAFE_INTEGER), $room:room || '', $alerts:alerts ? 1 : 0};\nreturn [msg,null];",
         "x": 360,
         "y": 340,
         "wires": [
@@ -325,7 +257,7 @@
         "name": "SQLite: read events",
         "mydb": "cfg-sqlite-db",
         "sqlquery": "prepared",
-        "sql": "SELECT id, device, value, strftime('%Y-%m-%dT%H:%M:%SZ', ts) AS ts\nFROM events\nWHERE id < $before\nORDER BY id DESC\nLIMIT 20;",
+        "sql": "SELECT id,room,device,value,level,alert,ts FROM room_events\nWHERE id < $before AND ($room = '' OR room = $room)\nAND ($alerts = 0 OR alert IS NOT NULL)\nORDER BY id DESC LIMIT 20;",
         "x": 600,
         "y": 320,
         "wires": [
@@ -380,32 +312,11 @@
         ]
     },
     {
-        "id": "node-mqtt-in-auto",
-        "type": "mqtt in",
-        "z": "tab-automation",
-        "name": "MQTT State (Automation)",
-        "topic": "smartzone/+/state",
-        "qos": "1",
-        "datatype": "json",
-        "broker": "cfg-mqtt-broker",
-        "nl": false,
-        "rap": true,
-        "rh": 0,
-        "inputs": 0,
-        "x": 160,
-        "y": 140,
-        "wires": [
-            [
-                "node-fn-auto-rules"
-            ]
-        ]
-    },
-    {
         "id": "node-fn-auto-rules",
         "type": "function",
         "z": "tab-automation",
-        "name": "Smart Zone Automation Rules",
-        "func": "if (!msg.payload || !msg.payload.device) {\n    return null;\n}\n\nconst device = msg.payload.device;\nconst value = msg.payload.value;\n\n// Track latest actuator states to avoid repeating identical commands\nflow.set('state_' + device, value);\n\n// Rule 1: If temperature < 5°C and heater is OFF, turn heater ON\nif (device === 'temperature' && Number(value) < 5) {\n    if (flow.get('state_chauffage') !== 'ON') {\n        return {\n            topic: 'smartzone/chauffage/set',\n            payload: 'ON'\n        };\n    }\n}\n\n// Rule 2: If door opens and alarm is not active, trigger alarm\nif (device === 'porte' && value === 'Ouverte') {\n    if (flow.get('state_alarme') !== 'Activé') {\n        return {\n            topic: 'smartzone/alarme/set',\n            payload: 'ON'\n        };\n    }\n}\n\nreturn null;",
+        "name": "CO₂ et température par salle",
+        "func": "return global.get('campus').regulate(msg.payload, msg.state);",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -455,5 +366,34 @@
         "x": 700,
         "y": 180,
         "wires": []
+    },
+    {
+        "id": "to-regulation",
+        "type": "link out",
+        "z": "tab-telemetry",
+        "name": "Vers régulation",
+        "mode": "link",
+        "links": [
+            "from-states"
+        ],
+        "x": 655,
+        "y": 230,
+        "wires": []
+    },
+    {
+        "id": "from-states",
+        "type": "link in",
+        "z": "tab-automation",
+        "name": "Mesures des salles",
+        "links": [
+            "to-regulation"
+        ],
+        "x": 215,
+        "y": 140,
+        "wires": [
+            [
+                "node-fn-auto-rules"
+            ]
+        ]
     }
 ]

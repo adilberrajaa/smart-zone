@@ -1,133 +1,84 @@
-import os
-import time
+"""Simulation accélérée. Un pas de calcul toutes les cinq secondes."""
 import json
+import os
+from pathlib import Path
 import random
 import threading
-import paho.mqtt.client as mqtt
+import time
 
-# config mqtt(adresse du broker et le port)
-BROKER = os.getenv("MQTT_broker", "broker")
-PORT = int(os.getenv("MQTT_PORT", "1883"))
-PREFIX = "smartzone"
 INTERVAL = 5
-prochain_changement_porte = time.monotonic() + random.uniform(20, 40)
-
-# etats initiaux des objets(stocke les états)
-etats = {
-    "temperature": 20.0,
-    "porte": "Fermée",
-    "mouvement": "Non détecté",
-    "lumiere": "OFF",
-    "alarme": "Désactivé",
-    "chauffage": "OFF",
-}
-verrou = threading.Lock()
-connecte = threading.Event()
+PROFILES = json.loads(Path(__file__).with_name("rooms.json").read_text())
+SENSORS = ("temperature", "humidite", "co2")
+ACTUATORS = ("ventilation", "chauffage")
+states = {room: dict(ventilation="OFF", chauffage="OFF",
+                     **{k: profile[k] for k in SENSORS})
+          for room, profile in PROFILES.items()}
+connected = threading.Event()
+lock = threading.Lock()
 
 
-# publication des etats(envoi en json)
-def publier_etat(client, objet, valeur):
-    topic = f"{PREFIX}/{objet}/state"
-    message = json.dumps({"device": objet, "value": valeur}, ensure_ascii=False)
-    client.publish(topic, message, qos=1, retain=True)
-    print(f"[PUBLICATION] {topic} : {message}")
+def advance(profile, state):
+    density = profile["occupancy"] / profile["capacity"]
+    solar = {"Sud": 4, "Nord": -3, "Ouest": 2}[profile["exposure"]]
+    vent = state["ventilation"] == "ON"
+    heat = state["chauffage"] == "ON"
+    # Relaxation vers une température dépendant de la salle et des appareils.
+    target = 18 + solar + density * 3 + profile["computers"] * 0.25 - 2 * vent
+    t = state["temperature"]
+    state["temperature"] = round(t + (target - t) * 0.09 + heat * 0.95 + random.uniform(-0.15, 0.15), 1)
+    rh = state["humidite"]
+    target_rh = 43 + density * 23 - vent * 16 - heat * 7
+    state["humidite"] = round(rh + (target_rh - rh) * 0.16 + random.uniform(-0.6, 0.6), 1)
+    co2 = state["co2"]
+    loss = (co2 - 420) * (0.34 if vent else 0.02)
+    state["co2"] = max(420, round(co2 + density * 80 - loss + random.randint(-5, 5)))
 
 
-# cnx au broker mqtt
+def publish(client, room, device):
+    payload = json.dumps({"room": room, "device": device, "value": states[room][device]})
+    client.publish(f"smartzone/{room}/{device}/state", payload, qos=1, retain=True)
+
+
 def on_connect(client, userdata, flags, reason_code, properties):
-    if reason_code == 0:
-        print("[MQTT] Connexion réussie")
-        client.subscribe(f"{PREFIX}/+/set", qos=1)
-        with verrou:
-            for objet, valeur in etats.items():
-                publier_etat(client, objet, valeur)
-        connecte.set()
-    else:
-        print(f"[MQTT] Erreur : {reason_code}")
+    if reason_code != 0:
+        print("Connexion refusée", reason_code)
+        return
+    client.subscribe("smartzone/+/+/set", qos=1)
+    with lock:
+        for room in states:
+            for device in ACTUATORS + SENSORS:
+                publish(client, room, device)
+    connected.set()
 
 
-# detecte la perte de connexion
-def on_disconnect(client, userdata, flags, reason_code, properties):
-    connecte.clear()
-    print("[MQTT] Déconnecté")
-
-
-# reception des cmd et execution(les cmd on et off)
 def on_message(client, userdata, msg):
-    objet = msg.topic.split("/")[1]
-    try:
-        commande = msg.payload.decode("utf-8").strip()
-
-        # accepte ON/OFF ou un objet JSON avec action
-        if commande.startswith("{"):
-            commande = json.loads(commande).get("action", "")
-        if not isinstance(commande, str):
-            return
-        commande = commande.strip().upper()
-    except (ValueError, UnicodeError):
-        print("[ERREUR] Message invalide")
+    _, room, device, _ = msg.topic.split("/")
+    if room not in states or device not in ACTUATORS or msg.payload not in (b"ON", b"OFF"):
         return
-    if commande not in ["ON", "OFF"]:
-        print("[ERREUR] Commande non reconnue")
-        return
-    if objet not in ["lumiere", "alarme", "chauffage"]:
-        return
-    print(f"[COMMANDE] {objet} : {commande}")
-    with verrou:
-        if objet == "alarme":
-            etats[objet] = "Activé" if commande == "ON" else "Désactivé"
-        else:
-            etats[objet] = commande
-        publier_etat(client, objet, etats[objet])
+    with lock:
+        states[room][device] = msg.payload.decode()
+        publish(client, room, device)
+        print(room, device, states[room][device])
 
 
-# simulation des capteurs(genere nouvelles mesures)
-def simuler_capteurs(client):
-    global prochain_changement_porte
-    with verrou:
-        # capteur de temperature
-        if etats["chauffage"] == "ON":
-            variation = random.uniform(0.5, 1.5)
-        else:
-            variation = random.uniform(-0.5, 0.5)
-        temperature = etats["temperature"] + variation
-        etats["temperature"] = round(max(-5, min(35, temperature)), 1)
-
-        # capteur de porte
-        if time.monotonic() >= prochain_changement_porte:
-            etats["porte"] = "Ouverte" if etats["porte"] == "Fermée" else "Fermée"
-            prochain_changement_porte = time.monotonic() + random.uniform(20, 40)
-
-        # capteur de mouvement
-        etats["mouvement"] = random.choices(
-            ["Détecté", "Non détecté"], weights=[20, 80]
-        )[0]
-
-        # publication des trois capteurs
-        for objet in ["temperature", "porte", "mouvement"]:
-            publier_etat(client, objet, etats[objet])
-
-
-# progrm principale(il demare et maintient la simulation)
 def main():
-    client = mqtt.Client(
-        mqtt.CallbackAPIVersion.VERSION2, client_id="smartzone_devices"
-    )
+    import paho.mqtt.client as mqtt
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="smartzone_devices")
     client.on_connect = on_connect
-    client.on_disconnect = on_disconnect
     client.on_message = on_message
-    client.reconnect_delay_set(min_delay=1, max_delay=30)
-    print("[SMART ZONE] Démarrage des objets virtuels")
-    print(f"[MQTT] Broker : {BROKER}:{PORT}")
-    client.connect_async(BROKER, PORT, 60)
+    client.on_disconnect = lambda *_: connected.clear()
+    client.connect_async(os.getenv("MQTT_broker", "broker"), int(os.getenv("MQTT_PORT", "1883")), 60)
     client.loop_start()
     try:
-        while True:
-            if connecte.wait(timeout=INTERVAL):
-                simuler_capteurs(client)
-                time.sleep(INTERVAL)
-    except KeyboardInterrupt:
-        print("[SMART ZONE] Arrêt de la simulation")
+        while connected.wait():
+            time.sleep(INTERVAL)
+            with lock:
+                if not connected.is_set():
+                    continue
+                for room, state in states.items():
+                    advance(PROFILES[room], state)
+                    for device in SENSORS:
+                        publish(client, room, device)
     finally:
         client.disconnect()
         client.loop_stop()
